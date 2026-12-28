@@ -240,9 +240,9 @@ async function oi(container){
   thresholdGlow.visible=false
   thresholdGlow.position.set(-.014,3.04,7.135)
   scene.add(thresholdGlow)
-  const [model,outline]=await Promise.all([loadModel('pavilion'),outlines()])
+  boot.phase('正在载入观音阁')
+  const [model,outline]=await Promise.all([loadModel('pavilion'),outlines(),d.sound.preload()])
   const trace=linework(outline,scene)
-  d.sound.start()
   const assemble=pavilion(model,scene)
   window.__houseScene=model
   window.__houseCam=camera
@@ -268,7 +268,6 @@ async function oi(container){
   renderer.shadowMap.needsUpdate=true
   assemble(1,0)
   trace(.28)
-  boot.phase('正在准备光影')
   await renderer.compileAsync(scene,camera)
   renderer.compile(Je,ft)
   const aim=new T.Vec3(0,3.9,10.5), look=new T.Vec3(0,2.75,0)
@@ -286,6 +285,8 @@ async function oi(container){
   let returning=false,dawnAir
   d.ready=true
   canvas.classList.add('is-ready')
+  d.sound.start()
+  boot.update(1,1)
   boot.finish()
   function frame(now){
     if(lost)return

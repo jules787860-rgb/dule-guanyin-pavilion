@@ -8,7 +8,8 @@
   <script type="importmap">
 {
   "imports": {
-    "./assets/js/sound.js": "./assets/js/sound.js?v=18",
+    "./assets/js/resources.js": "./assets/js/resources.js?v=19",
+    "./assets/js/sound.js": "./assets/js/sound.js?v=19",
     "./assets/js/gallery/gallery.js": "./assets/js/gallery/gallery.js?v=18",
     "./assets/js/gallery/ending.js": "./assets/js/gallery/ending.js?v=18",
     "./assets/js/gallery/figure.js": "./assets/js/gallery/figure.js?v=18",
@@ -72,14 +73,14 @@
   <noscript><style>#boot{display:none}#muiPre noscript a{color:#f1deb3}</style></noscript>
   <section id="boot" aria-label="展览加载">
     <div class="measure"><span id="phase" role="status">正在准备展览</span><span id="percent"></span></div>
-    <div id="progress" role="progressbar" aria-label="观音阁模型下载进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div id="progress" role="progressbar" aria-label="展览加载进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
     <div id="bootActions">
       <button id="retryBoot" type="button">重新加载</button>
-      <a id="lightMode" href="?quality=lite">轻量模式</a>
+      <a id="lightMode" href="?quality=lite">降低画质</a>
       <a href="lite.html">静态图鉴</a>
     </div>
   </section>
-  <script type="module" id="entryModule" src="assets/js/app.js?v=18"></script>
-  <script src="assets/js/boot.js"></script>
+  <script type="module" id="entryModule" src="assets/js/app.js?v=19"></script>
+  <script src="assets/js/boot.js?v=19"></script>
 </body>
 </html>

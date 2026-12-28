@@ -1,3 +1,4 @@
+import {download} from './resources.js'
 // All sounds are local. Keep the same mixer when WebGL scenes trade places.
 import {threshold,endWalk as gaze} from './gallery/rotunda.js'
 
@@ -37,16 +38,19 @@ export function soundscape(d){
   const button=document.getElementById('sound')
   const label=button.querySelector('span')
   const Audio=window.AudioContext||window.webkitAudioContext
-  const silent={update(){},play(){},start(){}}
-  if(!Audio){button.hidden=true;return silent}
+  if(!Audio){
+    button.hidden=true
+    window.exhibitBoot.fail('浏览器不支持声音播放，请换用系统浏览器或查看静态图鉴')
+    throw Error('Web Audio unavailable')
+  }
   let ctx,master,scene,room,outside,music,voice
-  let muted=false,ready=false,failed=false,paused=false
+  let muted=!!window.exhibitBoot.muted,ready=false,paused=false,needsGesture=true
   let lastX=null,lastChapter=-1,lastIntro=-1,lastView='',lastOffset=null
   const bank={},recent=new Map(),voices=new Set(),levels=new WeakMap()
   function refresh(){
-    const waiting=!failed&&!muted&&ctx?.state==='suspended'
-    const on=!muted&&!failed&&ctx?.state==='running'
-    const caption=failed?'声音不可用':waiting?'轻点启声':on?'关闭声音':'开启声音'
+    const waiting=!muted&&(needsGesture||ctx?.state!=='running')
+    const on=!muted&&!waiting
+    const caption=waiting?'轻点启声':on?'关闭声音':'开启声音'
     button.toggleAttribute('data-waiting',waiting)
     button.setAttribute('aria-pressed',String(!!on))
     button.setAttribute('aria-label',caption)
@@ -86,8 +90,9 @@ export function soundscape(d){
     }
     ramp(music?.gain,volume,volume<.2 ? .17 : .56)
   }
-  async function load(){
-    ctx=new Audio({latencyHint:'interactive'})
+  function load(){
+    ctx=window.exhibitBoot?.audio||new Audio({latencyHint:'interactive'})
+    needsGesture=ctx.state!=='running'&&!window.exhibitBoot.audio
     ctx.onstatechange=refresh
     master=ctx.createGain()
     master.gain.value=0
@@ -100,48 +105,43 @@ export function soundscape(d){
     scene.connect(master)
     room=reflections(ctx,scene)
   }
-  // Keep audio out of the model download. Start independent tracks as they
-  // arrive, with only two simultaneous decodes even on a chapter deep link.
-  const queue=[],requested=new Set()
-  let pending=0
-  function pump(){
-    while(pending<2&&queue.length){
-      const name=queue.shift()
-      pending++
-      const abort=new AbortController()
-      const deadline=setTimeout(()=>abort.abort(),45000)
-      fetch(files[name],{signal:abort.signal}).then(response=>{
-        if(!response.ok)throw Error(response.status)
-        return response.arrayBuffer()
-      }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
-        bank[name]=buffer
-        if(name==='garden')outside=loop('garden',.89,2300)?.gain
-      }).catch(err=>console.warn('声音素材载入失败',name,err))
-        .finally(()=>{clearTimeout(deadline);pending--;pump()})
+  // All entry points use the same audio bank. Limit concurrent downloads
+  // and decodes, and retry only the missing clip on a transient failure.
+  async function preload(){
+    const pending=Object.keys(files)
+    async function worker(){
+      while(pending.length){
+        const name=pending.shift()
+        for(let attempt=1;attempt<=3;attempt++){
+          try{
+            const bytes=await download(files[name])
+            const buffer=await ctx.decodeAudioData(bytes)
+            if(!buffer.length)throw Error('Empty audio buffer')
+            bank[name]=buffer
+            break
+          }catch(error){
+            if(attempt===3){
+              pending.length=0
+              window.exhibitBoot.fail('展览资源载入失败，请重新加载')
+              throw error
+            }
+            await new Promise(resolve=>setTimeout(resolve,attempt*450))
+          }
+        }
+      }
     }
-  }
-  function warm(...names){
-    for(const name of names){
-      if(requested.has(name))continue
-      requested.add(name)
-      queue.push(name)
-    }
-    pump()
+    await Promise.all([worker(),worker(),worker()])
   }
   function start(){
-    if(!ctx||failed)return
+    needsGesture=ctx.state!=='running'
+    outside=loop('garden',.89,2300)?.gain
     ready=true
-    const from=new URLSearchParams(location.search).get('scene')
-    if(from==='history')warm(...narration)
-    if(from==='departure'||from==='scroll')warm('scroll','handbell','chime','gate','bell','folio')
-    if(from==='gallery'||from==='hall')warm('corridor')
-    if(from==='guanyin')warm('sanctuary')
-    warm('chime','scroll','courtyard','garden','bell','handbell','gate','bowl')
     refresh()
     if(!muted)ramp(master.gain,.86,.09)
   }
   function enable(){
-    if(!ctx||failed||document.hidden||muted)return
+    if(!ctx||document.hidden||muted)return
+    needsGesture=false
     if(ctx.state!=='running')ctx.resume().catch(refresh)
     if(ready)ramp(master.gain,.86,.055)
     refresh()
@@ -169,8 +169,8 @@ export function soundscape(d){
     ramp(level.gain,1,.009)
     voice={chapter,source,start:now-offset,gain:level.gain}
   }
-  function toggle(){
-    muted=!muted&&ctx?.state==='running'
+  function toggle(wasOn=button.getAttribute('aria-pressed')==='true'){
+    muted=wasOn
     if(muted){
       if(ready)ramp(master.gain,0,.018)
       stopVoice()
@@ -183,14 +183,27 @@ export function soundscape(d){
   }
   function interact(e){
     if(button.contains(e.target)||muted||e.metaKey||e.altKey||e.ctrlKey)return
-    if(ctx?.state!=='running')enable()
+    if(needsGesture||ctx?.state!=='running')enable()
   }
+  // A touch can unlock the AudioContext before the synthesized click. Use
+  // the button state the visitor saw at contact, not the later context state.
+  let press
+  function remember(){
+    press=button.getAttribute('aria-pressed')==='true'
+    if(!press)enable()
+  }
+  button.addEventListener(window.PointerEvent?'pointerdown':'touchstart',remember,{passive:true})
+  button.addEventListener('pointercancel',()=>{press=undefined})
+  button.addEventListener('touchend',()=>{if(press===false)enable()},{passive:true})
   button.onclick=e=>{
-    toggle()
+    toggle(press)
+    press=undefined
     if(e.detail)button.blur()
   }
   addEventListener('pointerdown',interact,true)
   addEventListener('touchend',interact,{capture:true,passive:true})
+  addEventListener('click',interact,true)
+  addEventListener('pageshow',e=>{if(e.persisted)enable()})
   // Button tones bypass the film fader so the pause control still responds.
   function touch(kind,pan=0){
     if(!ready||muted||document.hidden||ctx.state!=='running')return
@@ -239,16 +252,14 @@ export function soundscape(d){
   },true)
   for(const event of ['pointerup','pointercancel','blur'])addEventListener(event,()=>{drag=null},true)
   document.addEventListener('visibilitychange',()=>{
-    if(!ctx||failed)return
+    if(!ctx)return
     if(document.hidden)ctx.suspend().catch(()=>{})
     else if(!muted)enable()
   })
-  load().catch(err=>{
-    failed=true
-    ctx?.close().catch(()=>{})
-    refresh()
-    console.warn('展览音效未能载入',err)
-  })
+  try{load()}catch(error){
+    window.exhibitBoot.fail('无法启动声音，请换用系统浏览器或查看静态图鉴')
+    throw error
+  }
   refresh()
 
   function strike(name,volume,rate,start=0,length=Infinity,pan=0,bus=scene,delay=0,endPan=pan){
@@ -311,10 +322,6 @@ export function soundscape(d){
   function update(){
     if(!ready||muted||document.hidden)return
     const x=d.dolly,history=d.history.active,view=document.body.dataset.view
-    if((x>0&&x<1)||history)warm(...narration)
-    if(x>=.65&&x<threshold)warm('corridor')
-    if(x>=threshold-1.6&&x<gaze+.32)warm('sanctuary')
-    if(x>=gaze-1.25)warm('folio')
     if(ctx.state!=='running')return
     const chapter=history?d.history.chapter:-1
     const offset=d.history.voiceOffset
@@ -358,5 +365,5 @@ export function soundscape(d){
     if(passed(7.48))play('glow')
     if(passed(gaze+.88))play('unroll')
   }
-  return {play,update,start}
+  return {play,update,start,preload}
 }
