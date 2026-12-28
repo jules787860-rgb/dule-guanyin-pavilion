@@ -106,7 +106,7 @@ export function ending(root,renderer,scroll,d,reduced,travel){
      const card=document.createElement('button')
      card.className='folio'
      card.setAttribute('aria-label','入画解读 '+name)
-     card.innerHTML='<img draggable="false" alt="" src="'+muralURL(i+1)+'"><i></i>'
+     card.innerHTML='<img draggable="false" alt="" src="'+muralURL(i+1,'thumb/')+'"><i></i>'
      card.onclick=()=>enter(i)
      shelf.append(card);cards.push(card)
      const mark=document.createElement('button')
@@ -137,6 +137,10 @@ export function ending(root,renderer,scroll,d,reduced,travel){
    if(active!==index){
      if(index>=0&&browsing&&!reading)d.sound.play('leaf',wrap(active-index)<8?1:-1)
      index=active
+     scroll.sharpen(index+1)
+     for(const i of [wrap(index-1),index,wrap(index+1)]){
+       cards[i].querySelector('img').src=muralURL(i+1)
+     }
      $('#readCurrent span').textContent=nameOf(index+1)
      $('#readCurrent strong').textContent=stories[index].title
      $('#plateName').textContent=stories[index].wall+'　·　'+stories[index].name+'尊者' 
@@ -221,6 +225,7 @@ export function ending(root,renderer,scroll,d,reduced,travel){
      ],{duration:865,easing:'cubic-bezier(.35,.06,.28,1)'})
      anim.onfinish=()=>leaf.remove()
    }
+   scroll.sharpen(i+1)
    reading=true;data.number=i+1
    select(i);pos=target
    atlas.hidden=nav.hidden=true;chapter.hidden=false
@@ -331,7 +336,7 @@ export function ending(root,renderer,scroll,d,reduced,travel){
    $('#lens').hidden=true
    $('.pair p').textContent='正在展开图版…'
    try{
-     await scroll.original(data.number)
+     await Promise.all([scroll.original(data.number),scroll.sharpen(data.number)])
      if(token!==request||!sources.open)return
      const panes=pair.querySelectorAll('canvas')
      const lens=$('#lens')

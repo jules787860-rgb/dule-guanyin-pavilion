@@ -1,6 +1,7 @@
 // Guanyin Pavilion adaptation of the entrance (oi) in app.monet.js.
 // The bundled Three renderer, loaders, line shaders, wind and zoom shaders are in entrance-core.
 import * as T from './entrance-core.js'
+import {model as loadModel,outlines,lite} from './resources.js'
 import {interiorLight} from './interior-light.js'
 import {gallery} from './gallery/gallery.js'
 import {entranceUI} from './ui.js'
@@ -13,7 +14,7 @@ const clamp = x => Math.min(1,Math.max(0,x))
 const smooth = x => clamp(x)**2*(3-2*clamp(x))
 const lerp = T.math.lerp
 const d = window.__house = entranceUI()
-d.sound=soundscape(d)
+const boot=window.exhibitBoot
 
 // Prioritize long creases in the opening camera's projection. Lines on different
 // tiles or rafters often coincide here even though they are metres apart in 3D.
@@ -178,8 +179,19 @@ async function oi(container){
   const canvas=document.createElement('canvas')
   canvas.className='mui-g mui-house'
   container.appendChild(canvas)
-  const renderer=new T.Renderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
-  const low=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4
+  let renderer,lost=false
+  try{
+    renderer=new T.Renderer({canvas,antialias:!lite,alpha:true,powerPreference:lite?'default':'high-performance'})
+  }catch(err){
+    boot.fail('无法启动 WebGL 2，请换用系统浏览器或查看静态图鉴')
+    throw err
+  }
+  canvas.addEventListener('webglcontextlost',()=>{
+    lost=true
+    boot.fail('三维画面已中断，请重新加载或查看静态图鉴')
+  })
+  d.sound=soundscape(d)
+  const low=lite
   let pixelRatio=Math.min(devicePixelRatio,low?1:1.25)
   renderer.setClearColor(0,0)
   renderer.outputColorSpace=T.sRGB
@@ -228,13 +240,9 @@ async function oi(container){
   thresholdGlow.visible=false
   thresholdGlow.position.set(-.014,3.04,7.135)
   scene.add(thresholdGlow)
-  const loader=new T.Loader().setMeshoptDecoder(T.decoder)
-  const source=loader.loadAsync('assets/misc/pavilion.glb')
-  const edges=await fetch('assets/misc/pavilion.edges')
-  if (!edges.ok) throw Error('缺少建筑边线')
-  const outline=await edges.arrayBuffer()
+  const [model,outline]=await Promise.all([loadModel('pavilion'),outlines()])
   const trace=linework(outline,scene)
-  const model=(await source).scene
+  d.sound.start()
   const assemble=pavilion(model,scene)
   window.__houseScene=model
   window.__houseCam=camera
@@ -242,7 +250,8 @@ async function oi(container){
   let far,dirty=true
   function resize(){
     const W=container.clientWidth,H=container.clientHeight
-    renderer.setPixelRatio(pixelRatio)
+    const budget=low?1100000:3300000
+    renderer.setPixelRatio(Math.min(pixelRatio,Math.sqrt(budget/Math.max(1,W*H))))
     renderer.setSize(W,H,false)
     camera.aspect=W/H
     camera.fov=camera.aspect>1?32:46
@@ -259,6 +268,7 @@ async function oi(container){
   renderer.shadowMap.needsUpdate=true
   assemble(1,0)
   trace(.28)
+  boot.phase('正在准备光影')
   await renderer.compileAsync(scene,camera)
   renderer.compile(Je,ft)
   const aim=new T.Vec3(0,3.9,10.5), look=new T.Vec3(0,2.75,0)
@@ -276,7 +286,9 @@ async function oi(container){
   let returning=false,dawnAir
   d.ready=true
   canvas.classList.add('is-ready')
+  boot.finish()
   function frame(now){
+    if(lost)return
     requestAnimationFrame(frame)
     const dt=d.tick(now)
     if (!dt) return
@@ -402,5 +414,5 @@ async function oi(container){
 }
 oi(document.getElementById('muiGarden')).catch(err=>{
   console.error(err)
-  document.getElementById('status').textContent='未能载入观音阁，请检查本地预览服务和浏览器的 WebGL 设置。'
+  boot.fail(err.name==='AbortError'?'网络长时间没有响应，请重新加载':'观音阁载入失败，请检查网络或使用静态图鉴')
 })

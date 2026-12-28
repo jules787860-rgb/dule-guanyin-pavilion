@@ -1,8 +1,10 @@
+import {lite} from '../resources.js'
 import * as T from '../entrance-core.js'
 import {vertex,texture,length} from './timber.js'
 
 // Reflect the real walls and beams, then roughen the reflected image in stone space.
 export function reflection(scene,renderer) {
+ const scale=lite ? .29 : .45
  const target=new T.Target(4,4)
  const mirror=new T.Camera(60,1,.04,70)
  const tile=texture('assets/murals/stone.jpg')
@@ -68,9 +70,9 @@ export function reflection(scene,renderer) {
  return (camera,now)=>{
    renderer.getDrawingBufferSize(resolution)
    const key=[...camera.position.toArray(),...camera.quaternion.toArray(),camera.fov,resolution.x,resolution.y].map(v=>v.toFixed(4)).join(',')
-   if(last===key&&now-time<65)return
+   if((last===key&&now-time<65)||(lite&&last&&now-time<40))return
    last=key;time=now
-   target.setSize(Math.ceil(resolution.x*.45),Math.ceil(resolution.y*.45))
+   target.setSize(Math.ceil(resolution.x*scale),Math.ceil(resolution.y*scale))
    mirror.copy(camera)
    mirror.position.y*=-1
    mirror.rotation.order='YXZ'

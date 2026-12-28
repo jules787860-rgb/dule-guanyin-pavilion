@@ -37,7 +37,7 @@ export function soundscape(d){
   const button=document.getElementById('sound')
   const label=button.querySelector('span')
   const Audio=window.AudioContext||window.webkitAudioContext
-  const silent={update(){},play(){}}
+  const silent={update(){},play(){},start(){}}
   if(!Audio){button.hidden=true;return silent}
   let ctx,master,scene,room,outside,music,voice
   let muted=false,ready=false,failed=false,paused=false
@@ -99,16 +99,44 @@ export function soundscape(d){
     scene=ctx.createGain()
     scene.connect(master)
     room=reflections(ctx,scene)
-    await Promise.all(Object.entries(files).map(async([name,path])=>{
-      try{
-        const response=await fetch(path)
+  }
+  // Keep audio out of the model download. Start independent tracks as they
+  // arrive, with only two simultaneous decodes even on a chapter deep link.
+  const queue=[],requested=new Set()
+  let pending=0
+  function pump(){
+    while(pending<2&&queue.length){
+      const name=queue.shift()
+      pending++
+      const abort=new AbortController()
+      const deadline=setTimeout(()=>abort.abort(),45000)
+      fetch(files[name],{signal:abort.signal}).then(response=>{
         if(!response.ok)throw Error(response.status)
-        bank[name]=await ctx.decodeAudioData(await response.arrayBuffer())
-      }catch(err){console.warn('声音素材载入失败',name,err)}
-    }))
-    if(!Object.keys(bank).length)throw Error('无可用音频')
-    outside=loop('garden',.89,2300)?.gain
+        return response.arrayBuffer()
+      }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
+        bank[name]=buffer
+        if(name==='garden')outside=loop('garden',.89,2300)?.gain
+      }).catch(err=>console.warn('声音素材载入失败',name,err))
+        .finally(()=>{clearTimeout(deadline);pending--;pump()})
+    }
+  }
+  function warm(...names){
+    for(const name of names){
+      if(requested.has(name))continue
+      requested.add(name)
+      queue.push(name)
+    }
+    pump()
+  }
+  function start(){
+    if(!ctx||failed)return
     ready=true
+    const from=new URLSearchParams(location.search).get('scene')
+    if(from==='history')warm(...narration)
+    if(from==='departure'||from==='scroll')warm('scroll','handbell','chime','gate','bell','folio')
+    if(from==='gallery'||from==='hall')warm('corridor')
+    if(from==='guanyin')warm('sanctuary')
+    warm('chime','scroll','courtyard','garden','bell','handbell','gate','bowl')
     refresh()
     if(!muted)ramp(master.gain,.86,.09)
   }
@@ -281,8 +309,13 @@ export function soundscape(d){
     }
   }
   function update(){
-    if(!ready||muted||ctx.state!=='running'||document.hidden)return
+    if(!ready||muted||document.hidden)return
     const x=d.dolly,history=d.history.active,view=document.body.dataset.view
+    if((x>0&&x<1)||history)warm(...narration)
+    if(x>=.65&&x<threshold)warm('corridor')
+    if(x>=threshold-1.6&&x<gaze+.32)warm('sanctuary')
+    if(x>=gaze-1.25)warm('folio')
+    if(ctx.state!=='running')return
     const chapter=history?d.history.chapter:-1
     const offset=d.history.voiceOffset
     const old=lastX,oldChapter=lastChapter,oldView=lastView
@@ -325,5 +358,5 @@ export function soundscape(d){
     if(passed(7.48))play('glow')
     if(passed(gaze+.88))play('unroll')
   }
-  return {play,update}
+  return {play,update,start}
 }

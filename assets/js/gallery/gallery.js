@@ -97,6 +97,7 @@ export function gallery(renderer,d,caisson){
    openDoors=architecture(scene,clock,caisson)
    hall=rotunda(scene,clock,renderer)
    scroll=wallScroll(scene,clock,reduced)
+   if(d.dolly<1)scroll.approach(0)
    finale=ending(root,renderer,scroll,d,reduced,travel)
    air=atmosphere(scene,clock)
    words=waterWords(scene,clock,reduced,d.sound)
@@ -156,6 +157,7 @@ export function gallery(renderer,d,caisson){
      d.target=d.dolly
      k=0
    }
+   scroll.sharpen(id)
    focus=scroll.panels[id-1]
    resetDetail()
    tags.select(focus)
@@ -385,7 +387,7 @@ export function gallery(renderer,d,caisson){
    renderer.render(scene,camera)
  }
  function render(now,dt){
-   if(d.pp>.97 || d.dolly>.38)prepare()
+   if(d.dolly>.14)prepare()
    const forward=d.dolly>=1
    if(d.fromHistory){blend=.5;d.fromHistory=false}
    if(forward||blend>0){

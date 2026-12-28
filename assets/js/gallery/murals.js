@@ -1,8 +1,9 @@
+import {lite} from '../resources.js'
 import {reliefs,movement} from './layers.js'
 import {plate} from './plates.js'
 import {L as Texture} from '../module-core-2.js'
 import * as T from '../entrance-core.js'
-import {halfWidth,bay,height,base,vertex,light,texture} from './timber.js'
+import {halfWidth,bay,height,base,vertex,light} from './timber.js'
 
 export const numerals='一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六'.split(' ')
 export const nameOf=id=>'第'+numerals[id-1]+'铺'
@@ -50,7 +51,54 @@ void main(){
 export function wallScroll(scene,clock,reduced){
  const loader=new T.TextureLoader()
  const layers=reliefs(reduced)
- const maps=Array.from({length:16},(_,i)=>texture(muralURL(i+1)))
+ // A complete set of thumbnails keeps both walls visible on a slow connection.
+ // Swap the image in the shared map, including the atlas and neighbouring panels.
+ const maps=Array.from({length:16},()=>new Texture())
+ const previews=[],sharp=new Map(),loading=new Map()
+ function install(i,image){
+   const map=maps[i]
+   if(map.image===image)return
+   if(map.image)map.dispose()
+   map.image=image
+   map.anisotropy=lite?2:4
+   map.needsUpdate=true
+ }
+ function sharpen(id){
+   const i=id-1
+   if(sharp.has(i)){
+     sharp.delete(i);sharp.set(i,true)
+     return Promise.resolve()
+   }
+   if(loading.has(i))return loading.get(i)
+   const task=loader.loadAsync(muralURL(id)).then(image=>{
+     install(i,image)
+     sharp.set(i,true)
+     if(lite&&sharp.size>8){
+       const first=sharp.keys().next().value
+       if(previews[first]){
+         sharp.delete(first)
+         install(first,previews[first])
+       }
+     }
+   }).catch(err=>console.warn('壁画高清图载入失败',id,err)).finally(()=>loading.delete(i))
+   loading.set(i,task)
+   return task
+ }
+ maps.forEach((map,i)=>{
+   loader.load(muralURL(i+1,'thumb/'),image=>{
+     previews[i]=image
+     if(!sharp.has(i))install(i,image)
+   },undefined,()=>sharpen(i+1))
+ })
+ let lastBay=-1
+ function approach(z){
+   const near=Math.min(7,Math.max(0,Math.floor(-z/bay)))
+   if(lastBay===near)return
+   lastBay=near
+   for(const i of [near,near+1,near-1]){
+     if(i>=0&&i<8){sharpen(i+1);sharpen(16-i)}
+   }
+ }
  const panels=[]
  for(let i=0;i<16;i++){
    const side=i<8?-1:1, id=i+1, index=i<8?i:15-i
@@ -84,6 +132,7 @@ export function wallScroll(scene,clock,reduced){
    panels[id-1].uniforms.original.value=image
  }
  function tick(z,hover,active,k,source,dt,d){
+   if(!active&&d.dolly<4.9)approach(z)
    for(const art of panels){
      const u=art.uniforms, selected=art.id===active
      const brightness=art.id===hover||selected?1.37:Math.max(.08,1-Math.abs(z-art.z)*.098)
@@ -94,5 +143,5 @@ export function wallScroll(scene,clock,reduced){
      u.compare.value=selected?T.math.damp(u.compare.value,source&&art.id===rawId?1:0,13,dt):0
    }
  }
- return {panels,original,tick,layers}
+ return {panels,original,tick,layers,sharpen,approach}
 }

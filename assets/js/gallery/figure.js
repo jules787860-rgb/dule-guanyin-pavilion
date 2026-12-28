@@ -1,3 +1,4 @@
+import {model as loadModel,lite} from '../resources.js'
 import * as T from '../entrance-core.js'
 import {Z as Geometry,W as Attribute,qa as Points} from '../module-core-2.js'
 
@@ -44,7 +45,7 @@ const shared=`
  float tide(vec3 p){return formation*1.58-.49*p.y/15.2912+.045*sin(p.x*4.+p.y*2.);}
 `
 export async function figure(room,uniforms){
- const {scene}=await new T.Loader().setMeshoptDecoder(T.decoder).loadAsync('assets/misc/guanyin-r03.glb')
+ const scene=await loadModel('guanyin')
  scene.updateMatrixWorld(true)
  let model
  scene.traverse(m=>{if(m.isMesh)model=m})
@@ -100,7 +101,7 @@ export async function figure(room,uniforms){
  }))
  body.position.y=.86
  room.add(body)
- const dust=new Points(sample(g,innerWidth<650?65000:125000),new T.Shader({
+ const dust=new Points(sample(g,lite?48000:innerWidth<650?65000:125000),new T.Shader({
    uniforms,transparent:true,depthWrite:false,blending:T.additive,
    vertexShader:shared+`
     varying vec3 gold;

@@ -294,9 +294,17 @@ export function rotunda(scene,clock,renderer){
  chamber(room,clock)
  const halo=aureole(room,uniforms)
  incense(room,uniforms)
- let ready=false
- figure(room,uniforms).then(()=>{ready=true}).catch(err=>{console.error('造像加载失败',err)})
+ let ready=false,loading=false,retryAt=0,attempts=0
  return (walk,camera,d,focus)=>{
+   if(walk>1.45&&!loading&&!ready&&attempts<3&&performance.now()>retryAt){
+     attempts++
+     loading=true
+     figure(room,uniforms).then(()=>{ready=true}).catch(err=>{
+       console.warn('造像加载失败',err)
+       retryAt=performance.now()+15000
+       loading=false
+     })
+   }
    room.visible=walk>4.85&&!focus
    uniforms.invitation.value=smooth(walk,4.86,5.18)
    if(!room.visible||walk<=threshold){

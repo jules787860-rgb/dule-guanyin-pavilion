@@ -1,3 +1,4 @@
+import {lite} from '../resources.js'
 import {sa as CanvasTexture} from '../module-core-2.js'
 import {plates} from '../../murals/layers/plates.js'
 
@@ -78,12 +79,29 @@ function field(id,w){
 // Low-resolution fields stay with the walls. Only the current close-up gets
 // the native-scale field, which is dropped on changing the selected plate.
 export function reliefs(reduced){
- const low=new Map()
+ const low=new Map(),pending=[]
+ const blank=document.createElement('canvas')
+ blank.width=blank.height=1
+ const empty=new CanvasTexture(blank)
+ // Distance fields are independent. Spread the work across frames so that
+ // opening the doors never waits for all sixteen canvas readbacks.
+ function next(){
+   if(!pending.length)return
+   const id=pending.shift()
+   low.set(id,field(id,lite?288:420))
+   if(pending.length)schedule()
+ }
+ function schedule(){
+   if(window.requestIdleCallback)window.requestIdleCallback(next,{timeout:120})
+   else setTimeout(next,32)
+ }
  let high=null,closeId=0,closeUniform=null
  function setup(id){
    const sheet=layout(id)
-   const cut=field(id,420)
+   const cut=empty
    low.set(id,cut)
+   pending.push(id)
+   if(pending.length===1)schedule()
    const halo=sheet.parts.find(l=>l.kind==='halo')
    return {cut:{value:cut},pose:{value:new Float32Array(4*count)},bounds:{value:sheet.bounds},
      halo:{value:[(halo.x+halo.w/2)/300,(halo.y+halo.h/2)/sheet.height,halo.w/600,halo.h/(2*sheet.height)]}}
@@ -93,7 +111,7 @@ export function reliefs(reduced){
      if(closeUniform)closeUniform.value=low.get(closeId)
      closeUniform=u.cut
      high?.dispose()
-     high=field(id,1050);closeId=id
+     high=field(id,lite?768:1050);closeId=id
    }
    u.cut.value=mode==='close'?high:low.get(id)
    const v=u.pose.value

@@ -5,6 +5,22 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>独乐寺 · 观音阁 | 十六罗汉壁画展</title>
+  <script type="importmap">
+{
+  "imports": {
+    "./assets/js/sound.js": "./assets/js/sound.js?v=18",
+    "./assets/js/gallery/gallery.js": "./assets/js/gallery/gallery.js?v=18",
+    "./assets/js/gallery/ending.js": "./assets/js/gallery/ending.js?v=18",
+    "./assets/js/gallery/figure.js": "./assets/js/gallery/figure.js?v=18",
+    "./assets/js/gallery/layers.js": "./assets/js/gallery/layers.js?v=18",
+    "./assets/js/gallery/murals.js": "./assets/js/gallery/murals.js?v=18",
+    "./assets/js/gallery/rotunda.js": "./assets/js/gallery/rotunda.js?v=18",
+    "./assets/js/gallery/reflection.js": "./assets/js/gallery/reflection.js?v=18"
+  }
+}
+  </script>
+  <link rel="modulepreload" href="assets/js/module-core-2.js">
+  <link rel="modulepreload" href="assets/js/entrance-core.js">
   <link rel="icon" href="assets/guanyin/mark.svg">
   <link rel="preload" href="assets/fonts/quelia.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/ma-shan-zheng.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,6 +33,7 @@
   <link rel="stylesheet" href="assets/guanyin/tokens.css">
   <link rel="stylesheet" href="assets/css/pavilion.css">
   <link rel="stylesheet" href="assets/css/dawn.css">
+  <link rel="stylesheet" href="assets/css/boot.css">
 </head>
 <body class="mui">
   <main class="mui-pre" id="muiPre" aria-label="独乐寺观音阁入场">
@@ -47,11 +64,22 @@
     </section>
     <button type="button" id="replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg>重看序章</button>
     <div id="status" role="status" aria-live="polite"></div>
-    <noscript>请在支持 JavaScript 和 WebGL 的浏览器中打开。</noscript>
+    <noscript><a href="lite.html">浏览十六罗汉壁画图鉴</a></noscript>
   </main>
   <button id="sound" type="button" aria-label="开启声音" aria-pressed="false" aria-keyshortcuts="M">
     <span>开启声音</span><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
   </button>
-  <script type="module" src="assets/js/app.js"></script>
+  <noscript><style>#boot{display:none}#muiPre noscript a{color:#f1deb3}</style></noscript>
+  <section id="boot" aria-label="展览加载">
+    <div class="measure"><span id="phase" role="status">正在准备展览</span><span id="percent"></span></div>
+    <div id="progress" role="progressbar" aria-label="观音阁模型下载进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div id="bootActions">
+      <button id="retryBoot" type="button">重新加载</button>
+      <a id="lightMode" href="?quality=lite">轻量模式</a>
+      <a href="lite.html">静态图鉴</a>
+    </div>
+  </section>
+  <script type="module" id="entryModule" src="assets/js/app.js?v=18"></script>
+  <script src="assets/js/boot.js"></script>
 </body>
 </html>
