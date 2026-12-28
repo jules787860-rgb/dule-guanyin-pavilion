@@ -1,0 +1,37 @@
+#sound{
+  position:fixed;z-index:32;right:3.4vw;top:max(3.5vh,env(safe-area-inset-top));
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  height:44px;min-width:44px;padding:0 9px;color:#f9eacb;
+  font-size:14px;letter-spacing:.15em;text-shadow:0 1px 6px #120804;
+}
+#sound[hidden]{display:none}
+#sound:hover{color:#ffd082}
+#sound span{display:none}
+#sound i{display:flex;align-items:center;justify-content:center;gap:3px;height:24px;position:relative;filter:drop-shadow(0 1px 3px #140500)}
+#sound b{height:7px;width:1.5px;background:currentColor;border-radius:2px}
+#sound b:nth-child(2),#sound b:nth-child(4){height:14px;animation-delay:-.56s}
+#sound b:nth-child(3){height:21px;animation-delay:-.25s}
+#sound b:nth-child(4){animation-delay:-.8s}
+#sound[aria-pressed=true] b{animation-name:resonate;animation-duration:1.05s;animation-iteration-count:infinite;animation-direction:alternate}
+#sound[aria-pressed=false] i:after{content:'';position:absolute;width:26px;height:1px;background:currentColor;box-shadow:0 1px 1px #170903;transform:rotate(-43deg)}
+@keyframes resonate{0%{transform:scaleY(.42)}45%{transform:scaleY(1)}100%{transform:scaleY(.62)}}
+body:not([data-view]) #sound[aria-pressed=false] span,body[data-view=entrance] #sound[aria-pressed=false] span,body[data-view=history] #sound[data-waiting] span{display:block}
+body[data-view=history] #sound{left:4.6vw;right:auto}
+body[data-view=route] #sound,body[data-view=painting] #sound{top:clamp(16px,3.6vh,46px)}
+#gallery .hud{padding-right:calc(4vw + 54px)}
+#gallery .catalog .head{padding-right:48px}
+#epilogue .atlas-nav,#epilogue .read-nav{right:calc(4vw + 52px)}
+@media(max-width:850px){
+ body[data-view=route] #sound,body[data-view=painting] #sound{top:2vh;right:2vw}
+ #gallery .hud,#gallery #study .hud{padding-right:calc(3vw + 44px)}
+ #gallery #showTags{left:49%}
+}
+@media(max-width:520px){
+ body[data-view=painting] #sound{top:calc(2vh + 44px)}
+ #gallery #study .hud{padding-right:3vw}
+ #gallery #showTags{left:55%}
+}
+@media(max-aspect-ratio:1.06){
+ body[data-view=verse] #sound,body[data-view=atlas] #sound,body[data-view=story] #sound{top:max(1.6vh,env(safe-area-inset-top));right:2vw}
+ #epilogue .atlas-nav,#epilogue .read-nav{right:calc(2vw + 45px)}
+}

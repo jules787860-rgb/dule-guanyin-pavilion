@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>独乐寺 · 观音阁 | 十六罗汉壁画展</title>
+  <link rel="icon" href="assets/guanyin/mark.svg">
+  <link rel="preload" href="assets/fonts/quelia.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/ma-shan-zheng.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/misc/pavilion.edges" as="fetch" crossorigin>
+  <link rel="stylesheet" href="assets/css/entrance.css">
+  <link rel="stylesheet" href="assets/css/history.css">
+  <link rel="stylesheet" href="assets/css/gallery.css">
+  <link rel="stylesheet" href="assets/css/ending.css">
+  <link rel="stylesheet" href="assets/css/sound.css">
+  <link rel="stylesheet" href="assets/guanyin/tokens.css">
+  <link rel="stylesheet" href="assets/css/pavilion.css">
+  <link rel="stylesheet" href="assets/css/dawn.css">
+</head>
+<body class="mui">
+  <main class="mui-pre" id="muiPre" aria-label="独乐寺观音阁入场">
+    <div class="mui-garden" id="muiGarden" aria-hidden="true">
+      <div class="mui-sky"></div>
+      <div class="mui-g--vig"></div>
+    </div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="mui-load" id="muiLoad" aria-hidden="true">
+      <div class="mui-load__num" id="muiLoadNum"></div>
+      <div class="mui-load__cap">独乐寺<br>观音阁</div>
+      <div class="year-note">辽　·　统和二年</div>
+      <div class="well-progress"><img src="assets/guanyin/mark.svg" alt=""></div>
+    </div>
+    <section class="mui-hero" aria-label="展览入口" inert>
+      <div class="mui-gtitle">
+        <p class="overline"><span>独乐寺</span></p>
+        <h1>观音阁</h1>
+        <p class="subtitle">十六罗汉壁画展</p>
+      </div>
+      <div class="mui-enter">
+        <button type="button" class="mui-go" id="enter" aria-label="自动推进，走入观音阁">
+          <img src="assets/guanyin/portal.svg" alt="">
+          <span>入阁</span>
+        </button>
+        <p class="hint"><span class="wheel">向下滚动</span><span class="swipe">向上滑动</span><i></i></p>
+      </div>
+    </section>
+    <button type="button" id="replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg>重看序章</button>
+    <div id="status" role="status" aria-live="polite"></div>
+    <noscript>请在支持 JavaScript 和 WebGL 的浏览器中打开。</noscript>
+  </main>
+  <button id="sound" type="button" aria-label="开启声音" aria-pressed="false" aria-keyshortcuts="M">
+    <span>开启声音</span><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
+  </button>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

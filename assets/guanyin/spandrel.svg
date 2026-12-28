@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 240 240" fill="none" stroke-linecap="round">
+ <defs>
+  <g id="scroll">
+   <path d="M31 38Q47 77 92 90C131 100 151 53 120 41C94 30 86 64 108 63C119 64 115 51 108 53M140 67Q158 37 198 29" stroke="#e0b675" stroke-width="3"/>
+   <path d="M83 80Q62 53 84 34Q77 47 91 60Q99 81 122 74Q106 93 83 80M130 32Q145 49 165 33Q156 49 144 51Q139 38 130 32" fill="#ae5839" stroke="#e1bd78" stroke-width="1.8"/>
+  </g>
+ </defs>
+   <path d="M16 16H231L16 231Z" fill="#213e39" stroke="#cb9955" stroke-width="2.5"/>
+   <path d="M23 23H212L23 212Z" stroke="#bb8150" stroke-width="1.5"/>
+
+ <use xlink:href="#scroll"/>
+ <g transform="matrix(0 1 1 0 0 0)"><use xlink:href="#scroll"/></g>
+
+ <path d="M32 32Q80 38 73 73Q38 80 32 32Z" fill="#923e25" stroke="#d3ac67" stroke-width="2"/>
+ <path d="M39 39Q71 50 65 65Q50 71 39 39Z" fill="#dfb675"/>
+</svg>

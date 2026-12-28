@@ -1,0 +1,98 @@
+import {reliefs,movement} from './layers.js'
+import {plate} from './plates.js'
+import {L as Texture} from '../module-core-2.js'
+import * as T from '../entrance-core.js'
+import {halfWidth,bay,height,base,vertex,light,texture} from './timber.js'
+
+export const numerals='一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六'.split(' ')
+export const nameOf=id=>'第'+numerals[id-1]+'铺'
+export const muralURL=(id,dir='')=>'assets/murals/'+dir+(dir==='source/'?id:plate(id).file)+'.jpg'
+const fragment=light+`
+uniform sampler2D selfMap,beforeMap,afterMap,original;
+uniform float lit,focus,compare,dim,motion;
+uniform vec4 halo;
+uniform float artId;
+${movement}
+void main(){
+ if(compare>.999){gl_FragColor=vec4(texture2D(original,st).rgb,1.);return;}
+ float f=.055*(1.-.995*focus);
+ float u=mix(f,1.-f,st.x);
+ vec2 p=vec2(u,1.-st.y);
+ float t=clock*.79+artId*1.32;
+ float power=motion*(1.-compare)*(.58+.28*lit+.22*focus);
+ power*=smoothstep(.0,.07,min(min(p.x,1.-p.x),min(p.y,1.-p.y)));
+ vec3 shift=displacement(p)*power;
+ vec3 col=texture2D(selfMap,vec2(p.x-shift.x,1.-p.y+shift.y)).rgb;
+ col*=1.+shift.z*vec3(1.,.87,.58);
+ float edge=f*(.27*sin(p.y*24.+clock*.22)+.18*sin(p.y*52.-clock*.17))*motion;
+ if(u<2.1*f)col=mix(texture2D(beforeMap,vec2(1.-2.*f+u,1.-p.y)).rgb,col,smoothstep(.02*f,1.98*f,u+edge));
+ if(u>1.-2.1*f)col=mix(col,texture2D(afterMap,vec2(u-1.+2.*f,1.-p.y)).rgb,smoothstep(1.-1.98*f,1.-.02*f,u+edge));
+ // Project broad pools below the actual silk shades. Keep the focused
+ // painting and the atlas on their original colour path.
+ float depth=4.145-world.y;
+ float dz=world.z-lampZ();
+ float beam=exp(-dz*dz/(1.29+.82*depth))*flame(lampZ());
+ float wash=exp(-.31*pow(abs(depth-1.42),2.));
+ float ledge=smoothstep(.0,.12,st.y)*smoothstep(.0,.154,1.-st.y);
+ float shade=(.52+.48*ledge)*(.82+.23*lit);
+ vec3 lightVal=(vec3(.547,.585,.60)+vec3(.547,.408,.28)*beam*(.4+.72*wash));
+ lightVal+=vec3(.082,.058,.033)*wash;
+ col*=mix(lightVal*shade,vec3(1.04,1.,.96),focus);
+ // A moving glint follows the existing halo; no line is painted over the face.
+ vec2 dc=(p-halo.xy)/halo.zw;
+ float rho=length(dc);
+ float glint=exp(-abs(rho-.949)*15.)*smoothstep(.03,.97,.5+.5*cos(atan(dc.y,dc.x)-t*.52));
+ col+=vec3(.21,.142,.04)*glint*(.3+.7*focus)*motion;
+
+ col*=1.-dim*.64;
+ gl_FragColor=vec4(mix(mix(mist(col),col,focus),texture2D(original,st).rgb,compare),1.);
+}`
+export function wallScroll(scene,clock,reduced){
+ const loader=new T.TextureLoader()
+ const layers=reliefs(reduced)
+ const maps=Array.from({length:16},(_,i)=>texture(muralURL(i+1)))
+ const panels=[]
+ for(let i=0;i<16;i++){
+   const side=i<8?-1:1, id=i+1, index=i<8?i:15-i
+   const uniforms={clock,...layers.setup(id),artId:{value:id},selfMap:{value:maps[i]},beforeMap:{value:maps[i===0||i===8?i:i-1]},
+     afterMap:{value:maps[i===7||i===15?i:i+1]},original:{value:maps[i]},
+     lit:{value:0},focus:{value:0},dim:{value:0},compare:{value:0},motion:{value:reduced?0:1}}
+   const mesh=new T.Mesh(new T.Plane(bay+.0001,height),new T.Shader({uniforms,vertexShader:vertex,fragmentShader:fragment}))
+   mesh.rotation.y=-side*Math.PI/2
+   mesh.position.set(side*halfWidth,base+height/2,-bay*(index+.5))
+   mesh.userData.artId=id
+   scene.add(mesh)
+   panels.push({id,side,z:mesh.position.z,mesh,uniforms})
+ }
+ let raw=null,rawId=0,token=0
+ async function original(id){
+   const current=++token
+   if(id===rawId)return
+   const page=await loader.loadAsync(muralURL(id,'source/'))
+   if(current!==token)return
+   // Each page has a different gutter. Upload only the printed artwork as the texture.
+   const [left,top,right,bottom]=plate(id).crop
+   const canvas=document.createElement('canvas')
+   canvas.width=right-left;canvas.height=bottom-top
+   canvas.getContext('2d').drawImage(page,-left,-top)
+   const image=new Texture(canvas)
+   image.needsUpdate=true
+   if(rawId)panels[rawId-1].uniforms.original.value=maps[rawId-1]
+   raw?.dispose()
+   raw=image
+   rawId=id
+   panels[id-1].uniforms.original.value=image
+ }
+ function tick(z,hover,active,k,source,dt,d){
+   for(const art of panels){
+     const u=art.uniforms, selected=art.id===active
+     const brightness=art.id===hover||selected?1.37:Math.max(.08,1-Math.abs(z-art.z)*.098)
+     u.lit.value=T.math.damp(u.lit.value,brightness,4,dt)
+     layers.update(art.id,u,selected?'close':'wall',d)
+     u.focus.value=selected?k:0
+     u.dim.value=selected?0:k
+     u.compare.value=selected?T.math.damp(u.compare.value,source&&art.id===rawId?1:0,13,dt):0
+   }
+ }
+ return {panels,original,tick,layers}
+}

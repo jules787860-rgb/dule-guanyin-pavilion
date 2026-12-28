@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152" height="192" viewBox="0 0 864 144">
+ <defs>
+  <g id="fan" stroke="#d6b67a" stroke-width="1.6">
+   <path fill="#426766" d="M0 0C-35-20-37-50-14-57C-4-60 0-69 0-69S4-60 14-57C37-50 35-20 0 0Z"/>
+   <path fill="#b45238" d="M0-7Q-28-45 0-56Q28-45 0-7Z"/>
+   <path fill="#dca85e" d="M0-13Q-12-29 0-44Q12-29 0-13Z"/>
+  </g>
+  <g id="flower">
+   <use xlink:href="#fan"/><use xlink:href="#fan" transform="rotate(90)"/><use xlink:href="#fan" transform="rotate(180)"/><use xlink:href="#fan" transform="rotate(270)"/>
+   <g transform="rotate(45) scale(.75)">
+    <use xlink:href="#fan"/><use xlink:href="#fan" transform="rotate(90)"/><use xlink:href="#fan" transform="rotate(180)"/><use xlink:href="#fan" transform="rotate(270)"/>
+   </g>
+   <circle r="21" fill="#a0432c"/><circle r="13" fill="#e7be7a"/><circle r="7" fill="#a0432c"/>
+  </g>
+  <g id="vine">
+   <path stroke-width="4" d="M0 72C64 72 84 20 146 20S224 124 289 124S360 72 432 72"/>
+   <path fill="#568078" d="M42 63Q108-8 163 24Q110 12 93 42Q99 29 74 48L45 70M200 63C202 34 234 10 272 28Q235 28 239 50Q232 42 219 52L208 77M228 97C195 95 196 124 169 123Q181 111 159 108C127 100 137 78 155 82Q146 93 169 95T192 81Q192 100 216 85"/>
+   <path stroke-width="2.7" d="M47 75C87 88 112 119 158 122M86 85C145 110 192 59 151 45C123 35 107 62 126 70Q144 72 138 56M182 52C191 15 211 19 227 23M253 110C214 61 300 41 304 78C307 102 282 102 279 87"/>
+   <path fill="#ae563b" d="M318 114C360 77 375 98 387 88Q378 115 341 109Q334 121 311 122ZM60 81Q116 89 104 112Q91 97 60 91Z"/>
+   <path fill="#608077" d="M370 69C349 43 358 28 340 22Q375 18 381 53Q383 35 402 36Q392 45 400 67Z"/>
+   <use xlink:href="#flower" transform="translate(299 51) scale(.47)"/>
+   <use xlink:href="#flower" transform="translate(46 72) scale(.35)"/>
+   <circle cx="133" cy="61" r="5" fill="#daa457"/><circle cx="284" cy="86" r="5" fill="#daa457"/>
+  </g>
+ </defs>
+ <rect width="864" height="144" fill="#193e40"/>
+ <g stroke="#d6b67a" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="#973f30" stroke-width="8" d="M0 7H864M0 137H864"/>
+  <path d="M0 2H864M0 12H864M0 132H864M0 142H864"/>
+  <use xlink:href="#vine"/><use xlink:href="#vine" transform="translate(864) scale(-1 1)"/>
+  <use xlink:href="#flower" transform="translate(432 72) scale(.825)"/>
+ </g>
+</svg>

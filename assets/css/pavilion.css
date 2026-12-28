@@ -1,0 +1,131 @@
+/* 独乐寺观音阁 · 视觉系统。图鉴共享铃铛与指针，排版见 ending.css。 */
+:is(.mui-hero,.mui-load,#gallery,#chronicle){color:var(--gy-ivory)}
+.mui-gtitle{background:radial-gradient(ellipse closest-side,#0d151487,transparent);text-shadow:0 2px 18px #171511,0 0 35px #110d09}
+.mui-hero h1{letter-spacing:.08em;padding-left:.08em;font-size:min(17vh,17.5vw,148px)}
+.overline:before,.overline:after{background:linear-gradient(90deg,transparent,var(--gy-gold))}
+.subtitle{letter-spacing:.47em;padding-left:.47em}
+.mui-load__d,.mui-load__cap{color:var(--gy-ivory)}
+.mui-load__d,.history-year,#chronicle nav button{font-family:var(--gy-number);font-variant-numeric:lining-nums tabular-nums}
+.mui-load__d{color:#f1deb3}
+.mui-load__d .mui-col{width:.55em}
+.mui-load__cap{left:calc(50% + var(--fs)*1.14)}
+.mui-load__num.short+.mui-load__cap{left:calc(50% + var(--fs)*.89)}
+.year-note,.well-progress{position:absolute;left:50%;transform:translateX(-50%);color:var(--gy-gold)}
+.year-note{top:calc(50% + var(--fs)*.52);font-size:clamp(15px,2.3vh,22px);letter-spacing:.3em;text-shadow:0 1px 4px black;opacity:0;transition:opacity .45s .55s}
+.short~.year-note{opacity:1}
+.well-progress{width:clamp(40px,7vh,72px);bottom:6vh}
+.well-progress img{width:100%;display:block;mask-image:conic-gradient(black calc(360deg * var(--p)),#0002 0)}
+.well-progress:before,.well-progress:after{content:'';position:absolute;right:125%;top:50%;height:1px;width:130%;background:linear-gradient(90deg,transparent,#d8b87abb)}
+.well-progress:after{right:auto;left:125%;transform:scaleX(-1)}
+.mui-enter{inset:70% 0 auto;gap:1.25vh}
+.mui-go,.mui-go:hover,.mui-go:focus-visible{border:0;color:var(--gy-ivory);background:radial-gradient(#0f1717ed 5%,#11191999 42%,transparent 68%);width:min(18vh,27vw,172px)}
+.mui-go img{position:absolute;width:100%;inset:0;transition:transform var(--gy-open) var(--gy-ease),filter var(--gy-open);pointer-events:none;filter:drop-shadow(0 0 2px #261409)}
+.mui-go:is(:hover,:focus-visible) img{transform:rotate(22.5deg);filter:drop-shadow(0 0 6px #ffd879)}
+.mui-go span{font:400 clamp(15px,2.7vh,26px) var(--brush);letter-spacing:.06em;text-indent:.06em}
+.mui-hero[inert] .mui-go img{transform:rotate(45deg) scale(.66)}
+.hint{color:var(--gy-ivory);letter-spacing:.22em}
+.hint i{background:linear-gradient(transparent,var(--gy-gold),transparent)}
+@media(max-aspect-ratio:1/1){
+ .mui-load__cap,.mui-load__num.short+.mui-load__cap{left:50%;top:calc(50% + var(--fs)*.64)}
+ .short+.mui-load__cap{opacity:0}
+ .mui-enter{inset:74% 0 auto}
+ .mui-go span{font-size:min(5vw,2.5vh)}
+}
+@media(max-height:530px){.mui-go span{font-size:3vh}.hint i{display:none}.mui-enter{gap:.3vh}}
+/* The bell reflects the existing audio engine, including the browser gesture prompt. */
+body #sound i{display:none}
+body #sound:after{
+ content:"";width:31px;height:31px;display:block;filter:drop-shadow(0 1px 4px #100c08);background:center/contain no-repeat url(../guanyin/ui-mute.svg);transform-origin:50% 18%
+}
+body #sound[aria-pressed=true]:after{background-image:url(../guanyin/ui-bell.svg)}
+@keyframes gy-bell{30%{transform:rotate(13deg)}64%{transform:rotate(-9deg)}}
+@media(prefers-reduced-motion:no-preference){body #sound:hover:after{animation:gy-bell .64s ease}}
+#chronicle{--gold:var(--gy-gold)}
+#chronicle .history-year{color:var(--gy-ivory);letter-spacing:.02em}
+.history-copy small i{background:transparent url(../guanyin/mark.svg) center/contain no-repeat;width:2em;height:2em}
+.history-copy h2{font-size:clamp(38px,min(5.3vw,8.8vh),78px)}
+.history-copy p{line-height:1.8}
+.history-copy:before{content:'';position:absolute;left:-2vw;bottom:94%;width:min(20vw,295px);aspect-ratio:2.32;background:url(../guanyin/cloud-line.svg) center/contain no-repeat;opacity:.32;pointer-events:none}
+#chronicle .film-actions button{display:inline-flex;align-items:center;gap:9px}
+.film-actions button:before,#gallery #compare:before{content:'';display:block;background:center/contain no-repeat;width:25px;height:25px}
+.film-pause:before{background-image:url(../guanyin/ui-pause.svg)!important}
+.film-pause.paused:before{background-image:url(../guanyin/ui-play.svg)!important}
+.film-skip svg{display:none}
+.film-skip:before{background-image:url(../guanyin/ui-next.svg)!important;order:2}
+#chronicle nav button[aria-current=step] i:after{box-shadow:0 0 5px #d8b87a88}
+@media(max-width:680px){
+ #chronicle .film-actions button{gap:3px;min-width:44px}
+ .film-actions button:before{width:17px;height:17px}
+ .film-skip:before{display:none}
+ #chronicle .film-actions{gap:1.4vw}
+ .history-copy h2{font-size:min(10vw,5vh)}
+ .history-copy:before{width:130px;left:auto;right:2vw;bottom:65%;opacity:.22}
+}
+@media(max-height:540px){.history-copy:before{display:none}.history-copy h2{font-size:7vh}}
+/* 墙面浏览与圆厅 */
+#gallery{--shade:#0b1616ce}
+#gallery .hud{background:linear-gradient(#091112ab,transparent)}
+#gallery .foot{background:linear-gradient(transparent,#0c1414d6)}
+#gallery .gy-icon{width:30px;height:30px;filter:drop-shadow(0 1px 4px #130d04);transition:transform var(--gy-response)}
+#gallery button{font-size:var(--gy-control);transition:color var(--gy-response)}
+#gallery button:is(:hover,:focus-visible){color:var(--gy-gold)}
+#gallery button:is(:hover,:focus-visible) .gy-icon{transform:scale(1.12)}
+#gallery .track{display:flex;gap:0;pointer-events:auto}
+#gallery .track:before{background:#d8b87a99;left:22px;right:22px}
+#gallery .track button{position:relative;padding:0;width:44px;height:44px;border-radius:50%}
+#gallery .track i{width:8px;height:8px;border-radius:50%;background:#382923;border:1px solid var(--gy-gold);box-shadow:0 1px 4px #130b06;transition:.18s}
+#gallery .track i:after{display:none}
+#gallery .track button:is(.now,:hover,:focus-visible) i{transform:scale(1.45);background:var(--gy-gold);box-shadow:0 0 8px #ffbc61}
+#gallery .track .now i:before{content:'';position:absolute;inset:-4px;border:1px solid #e8ca8580;border-radius:50%}
+#gallery .gallery-cursor{background:radial-gradient(#091010ef,#141f1ecd 68%,transparent 70%);border:none;backdrop-filter:none;font-size:12px;letter-spacing:.02em}
+.gallery-cursor:after{position:absolute;content:'';inset:-8px;background:url(../guanyin/halo.svg) center/contain}
+#gallery .catalog{background:radial-gradient(ellipse at 80% 10%,#213636f5,transparent 70%),#0e1818fc}
+#gallery .catalog .head{background:linear-gradient(#111d1dfc,#111d1de6 80%,transparent);padding-inline:1vw 54px}
+#gallery .catalog h2{display:flex;align-items:center;gap:16px}
+#gallery .catalog h2:before{content:'';width:42px;height:42px;background:url(../guanyin/mark.svg) center/contain no-repeat}
+#gallery .tiles img{outline:1px solid #d8b87a55;outline-offset:4px}
+#gallery .tiles button:hover img,#gallery .tiles button:focus-visible img{outline-color:var(--gy-gold)}
+#gallery #compare:before{background-image:url(../guanyin/ui-book.svg)}
+#gallery #details button{width:44px;height:44px;left:-22px;top:-22px}
+#gallery #details i{background:#14201ede;border-color:var(--gy-gold);transition:transform .18s}
+#gallery #details i:after{animation:none;border-color:#e1bd7dc7}
+#gallery #details button:is(:hover,:focus-visible) i{transform:scale(1.2)}
+#gallery #detailNote{background:#101b1bf0;border-color:#d8b87a88;color:var(--gy-ivory)}
+#gallery #detailNote b{color:var(--gy-gold)}
+#gallery #detailNote:before{content:'';width:24px;height:24px;background:center/contain no-repeat url(../guanyin/lotus.svg);flex:none}
+#route,body[data-view=route] #sound{transition:opacity .5s ease}
+#gallery.contemplating #route,body[data-view=route]:has(#gallery.contemplating) #sound{opacity:0;pointer-events:none}
+#gallery.contemplating button{pointer-events:none}
+@media (hover:hover) and (pointer:fine){
+ body:is(:not([data-view]),[data-view=entrance],[data-view=route],[data-view=history]) #muiPre{cursor:url(../guanyin/cursor.svg) 16 16,auto}
+ body[data-view=route][data-hovered=none] :is(#muiPre,.mui-house){cursor:url(../guanyin/cursor.svg) 16 16,auto!important}
+ body button{cursor:url(../guanyin/cursor-active.svg) 16 16,pointer}
+ #gallery #details button span{opacity:0;transition:opacity .18s;pointer-events:none}
+ #gallery #details button:is(:hover,:focus-visible) span{opacity:1;pointer-events:auto}
+}
+@media(max-width:1100px){
+ #route .gallery-instruction{left:auto;right:22%;transform:none;letter-spacing:.1em}
+}
+@media(max-width:850px){
+ #gallery .gy-icon{width:24px;height:24px}
+ #gallery button{font-size:14px;gap:6px}
+ #gallery .track{position:absolute;top:auto;bottom:calc(max(2vh,env(safe-area-inset-bottom)) + 42px);width:min(100vw,352px)}
+ #gallery .track button{flex:1;min-width:0}
+ #route .gallery-instruction{position:static;transform:none;margin-left:0;right:auto}
+ #gallery .catalog h2{font-size:18px;gap:9px}
+ #gallery .catalog h2:before{width:27px;height:27px}
+ #gallery #study .hud{padding-right:calc(3vw + 46px)}
+ #gallery #showTags{font-size:12px}
+}
+@media(max-width:520px){
+ #gallery #study .hud{padding-right:3vw}
+ #gallery .focus-name{letter-spacing:0}
+ #gallery #release{font-size:0;gap:0}
+ #gallery #showTags{left:auto;right:18vw;transform:none}
+ #gallery #detailNote:before{display:none}
+ #gallery #detailNote{bottom:14vh}
+ #gallery #study .compare{gap:0}
+ #gallery #compare:before{display:none}
+ body[data-view=painting] #sound{top:calc(2vh + 46px)}
+}
+@media(prefers-reduced-motion:reduce){.well-progress img{mask-image:none}}

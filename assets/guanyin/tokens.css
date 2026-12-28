@@ -1,0 +1,25 @@
+:root{
+  --gy-ink:#111919;
+  --gy-walnut:#382923;
+  --gy-azurite:#315457;
+  --gy-celadon:#73897D;
+  --gy-vermilion:#A14B39;
+  --gy-ochre:#B47A52;
+  --gy-gold:#D8B87A;
+  --gy-ivory:#F3E7D0;
+  --gy-ease:cubic-bezier(.26,.67,.16,1);
+  --gy-response:180ms;
+  --gy-open:640ms;
+  --gy-appear:1200ms;
+  --gy-still:3000ms;
+  --gy-cloud:14000ms;
+  --gy-brush:Ma Shan Zheng;
+  --gy-text:Songti SC, STSong, SimSun, serif;
+  --gy-number:Baskerville, Georgia, serif;
+  --gy-display:clamp(68px,8.611vw,124px);
+  --gy-chapter:clamp(44px,4.722vw,68px);
+  --gy-heading:clamp(26px,2.500vw,36px);
+  --gy-copy:clamp(17px,1.389vw,20px);
+  --gy-control:clamp(16px,1.181vw,17px);
+  --gy-touch:44px;
+}
