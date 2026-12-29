@@ -7,8 +7,8 @@ export const lite=boot.low
 // add the same bytes twice. Reserve completion for decoding and GPU setup.
 const received=new Map()
 const homeFile=boot.phone?'pavilion-lite.glb':typeof DecompressionStream==='function'?'pavilion.glb.gz':'pavilion.glb'
-const sizes={'pavilion-lite.glb': 5407456, 'pavilion.glb.gz': 16069308, 'pavilion.glb': 33445352}
-const total=sizes[homeFile]+14718180+502416
+const sizes={'pavilion-lite.glb': 7337296, 'pavilion.glb.gz': 15648106, 'pavilion.glb': 32865216}
+const total=sizes[homeFile]+14718180+495264
 let loaded=0
 function report(key,bytes){
   const last=received.get(key)||0
@@ -28,7 +28,7 @@ export async function download(url,key=url){
   }
   arm()
   try{
-    const response=await fetch(url+(url.startsWith('assets/misc/pavilion')?'?v=20':''),{signal:controller.signal})
+    const response=await fetch(url+(url.startsWith('assets/misc/pavilion')?'?v=21':''),{signal:controller.signal})
     if(!response.ok)throw Error(url+' HTTP '+response.status)
     const progress=n=>{
       if(key==='pavilion'){

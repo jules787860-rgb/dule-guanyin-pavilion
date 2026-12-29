@@ -58,9 +58,11 @@ function outlineGroups(buffer) {
   }
   // The upper hip is made of tiny tile edges. Keep one continuous profile per
   // side using the outer ridge points of this model instead of drawing each tile.
-  const hip=[[7.62,23.37,.26],[8.22,22.68,.26],[8.45,21.34,.38],[7.92,20.75,1.72],
-    [7.92,19.71,3.42],[8.33,18.88,5.24],[9.56,18.39,6.41],[11.48,18.04,8.23],[13.20,17.42,10.60]]
   for(const sign of [-1,1]){
+    const offset=sign>0 ? .047 : 0
+    const hip=[[7.856,23.374,.26],[8.29,22.62,.26],[8.38,21.41,.38],[8.21,20.75,1.72],
+      [8.21,19.71,3.42],[8.211,19.097,5.65],[10.52,18.09,7.96],[10.52,17.8,7.96],
+      [11.54,17.37,8.98],[13.31,16.957,10.75]].map(([x,y,z])=>[x-offset,y,z])
     for(let j=1;j<hip.length;j++){
       const [x,y,z]=hip[j-1], [u,v,w]=hip[j]
       groups[5][1].push(sign*x,y,z,sign*u,v,w)
@@ -125,7 +127,7 @@ function pavilion(model,scene) {
       if(name==='Walls')mat.color.set(0xdb9770)
       if(mat.name.startsWith('M17')||mat.name.startsWith('M22')){mat.map=null;mat.color.set(0x14332e);mat.emissive.set(0x12241f)}
       if(name.startsWith('Plaque') || (name==='Timber' && mat.name.startsWith('M04'))){mat.map=null;mat.emissive.set(0xbe904a);mat.color.set(0xffdc75)}
-      if(name.startsWith('Roof'))mat.color.set(0xa9a69b)
+      if(name.startsWith('Roof') && !mat.name.startsWith('Survey'))mat.color.set(0xa9a69b)
       if(name==='Platform')mat.color.set(0xa6927a)
       if(mat.map)mat.map.anisotropy=4
       mesh.receiveShadow=true
