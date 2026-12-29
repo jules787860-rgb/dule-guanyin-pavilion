@@ -361,6 +361,8 @@ export function soundscape(d){
     if(passed(.11))play('door')
     if(passed(.57)||reversed(.1))play('shut')
     if(passed(threshold)||reversed(5.47))play('screen')
+    if(passed(5.11)||reversed(5.26))play('joint')
+    if(passed(5.26)||reversed(5.11))play('latch')
     if(passed(5.54))play('bronze')
     if(passed(7.48))play('glow')
     if(passed(gaze+.88))play('unroll')

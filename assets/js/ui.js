@@ -37,7 +37,7 @@ showYear(2026, true)
 
 export function entranceUI() {
   const d = {ready:false, pp:0, dolly:0, target:0, yaw:0, pitch:0, ty:0, tp:0}
-  let time = 0, done = false, auto = null, startY, active = false, lastWalk = -1
+  let time = 0, done = false, auto = null, startY, startX, active = false, lastWalk = -1
   const scene=new URLSearchParams(location.search).get('scene')
   const preview={history:1,gallery:1,hall:4.84,guanyin:6.32,ending:endWalk-1.52,scroll:endWalk,departure:endWalk}[scene]
   d.direct=typeof preview==='number'||location.hash==='#gallery'
@@ -93,12 +93,15 @@ export function entranceUI() {
     if(!d.history?.active&&d.gallery?.wheel(px))return
     move(Math.sign(px) * Math.min(180, Math.abs(px)) / 1900)
   }, {passive:false})
-  addEventListener('touchstart', e => {startY = e.touches[0].clientY}, {passive:true})
+  addEventListener('touchstart', e => {startX=e.touches[0].clientX;startY=e.touches[0].clientY}, {passive:true})
   addEventListener('touchmove', e => {
     if(d.farewell?.active)return
     if (d.gallery?.catalog || e.touches.length !== 1) return
     e.preventDefault()
-    let y = e.touches[0].clientY
+    const {clientX:x,clientY:y}=e.touches[0]
+    const turn=d.dolly>=5.95&&d.dolly<=6.74&&Math.abs(x-startX)>Math.abs(y-startY)
+    startX=x
+    if(turn){startY=y;return}
     if (Math.abs(y-startY) < 2) return
     move((startY-y) / (innerHeight*1.45))
     startY = y

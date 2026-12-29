@@ -1,59 +1,22 @@
 // A continuous, seekable film. The entrance and the film share geometry and a WebGL context.
 import * as T from './entrance-core.js'
-import {sa as CanvasTexture,L as Texture} from './module-core-2.js'
+import {L as Texture} from './module-core-2.js'
 import {texture} from './gallery/timber.js'
 import {plate} from './gallery/plates.js'
 import {muralURL} from './gallery/murals.js'
 
 const smooth=T.math.smoothstep
 
-// Draw the SKP's projected linework once at print resolution. Rulers indicate bays,
-// not surveyed dimensions. No historical drawing is substituted for the model.
-function elevation(buffer){
-  const paper=document.createElement('canvas')
-  paper.width=2400
-  paper.height=1840
-  const c=paper.getContext('2d')
-  c.translate(1200,1640)
-  c.scale(65,-65)
-  const points=new Float32Array(buffer), paths=[new Path2D(),new Path2D()]
-  for(let i=0;i<points.length;i+=6){
-    const x=points[i],y=points[i+1],u=points[i+3],v=points[i+4]
-    if((y<7||y>10) && Math.abs(x-u)>.45 && Math.abs(y-v)>.45)continue
-    const p=paths[+(Math.hypot(x-u,y-v)>.68)]
-    p.moveTo(x,y);p.lineTo(u,v)
-  }
-  paths.forEach((p,i)=>{
-    c.strokeStyle=i?'#fff6d8':'#f5d7a3'
-    c.lineWidth=i?.032:.013
-    c.stroke(p)
-  })
-  c.strokeStyle='#edac6c'
-  c.lineWidth=.025
-  c.beginPath()
-  for(const y of [0,1.35,7.5,10,15.8,18.2,23.16]){
-    c.moveTo(-16.3,y);c.lineTo(16.3,y)
-    c.moveTo(15.6,y-.22);c.lineTo(16.05,y+.22)
-  }
-  c.moveTo(15.82,-.4);c.lineTo(15.82,23.55)
-  c.moveTo(0,-1);c.lineTo(0,24.5)
-  c.stroke()
-  c.scale(1,-1)
-  c.font='.62px "Songti SC",serif'
-  c.textAlign='center'
-  c.fillStyle='#ffdfa4'
-  c.fillText('观  音  阁    ·    正  立  面  示  意',0,1.42)
-  return new CanvasTexture(paper)
-}
-
 function timberModel(model){
   const scene=new T.Scene(),camera=new T.Camera(31,1,.1,180)
   const hall=model.getObjectByName('Hall').clone(true)
+  hall.getObjectByName('DoorLeft').rotation.y=-1.09987
+  hall.getObjectByName('DoorRight').rotation.y=.75
   scene.add(hall)
   const growth={value:0}
   const stages={Platform:0,Pillars:.05,Timber:.13,Brackets:.23,Staircase:.25,
     Walls:.31,Screens:.36,DoorLeft:.39,DoorRight:.39,Rails:.43,Caisson:.46,
-    RoofLower:.51,RoofUpper:.60,PlaqueUpper:.65,PlaqueLower:.65}
+    RoofLower:.425,RoofUpper:.495,PlaqueUpper:.51,PlaqueLower:.48}
   const pieces=hall.children.map(group=>{
     const name=group.name
     const tint=name.startsWith('Roof')?[.26,.41,.38]:name==='Platform'?[.48,.43,.34]:
@@ -63,15 +26,16 @@ function timberModel(model){
       uniforms:{growth,tint:{value:new T.Vec3(...tint)}},
       side:T.twoSides,
       vertexShader:`
-        varying vec3 n,w;
+        varying vec3 n,w; varying vec2 surface;
         void main(){
+          surface=uv;
           n=normalize(mat3(modelMatrix)*normal);
           w=(modelMatrix*vec4(position,1.)).xyz;
           gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
         }`,
       fragmentShader:`
-        varying vec3 n,w;
-        uniform vec3 tint;
+        varying vec3 n,w; varying vec2 surface;
+        uniform vec3 tint; uniform sampler2D paint;
         uniform float growth;
         void main(){
           vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
@@ -82,35 +46,54 @@ function timberModel(model){
           if(level<0.)discard;
           float brush=sin(w.y*94.+cos(w.x*.6)*3.+sin(w.z*5.));
           vec3 wood=tint*(.32+.86*max(0.,side)+.04*brush);
+          #ifdef PAINTED
+          wood*=.53+.89*sqrt(texture2D(paint,surface).rgb);
+          #endif
           wood+=vec3(1.,.73,.35)*(.33*pow(rim,3.)+.19*max(N.y,0.));
           wood+=vec3(1.,.66,.25)*(.94*exp(-level*2.)+.25*exp(-level*.32));
           wood*=.66+.34*smoothstep(.1,6.,w.y);
           gl_FragColor=vec4(wood,1.);
         }`
     })
+    // Preserve the actual transoms, screens, roof finish and carved inscriptions.
     group.traverse(m=>{
       if(!m.isMesh)return
-      m.material=material
+      const id=m.material.name.slice(0,3)
+      const lacquer=id==='M17'||id==='M22'
+      const gilded=name.startsWith('Plaque')||id==='M04'
+      const finish=m.material.map&&!lacquer&&!gilded?m.material.map:null
+      const coat=material.clone()
+      coat.uniforms.growth=growth
+      coat.uniforms.paint={value:finish}
+      if(finish)coat.defines={PAINTED:1}
+      if(m.material.name.startsWith('Survey'))coat.uniforms.tint.value.copy(m.material.color).multiplyScalar(2.05)
+      if(lacquer)coat.uniforms.tint.value.set(.045,.118,.109)
+      if(gilded)coat.uniforms.tint.value.set(1.6,1.16,.52)
+      if(id==='M15'){coat.transparent=true;coat.depthWrite=false;coat.uniforms.tint.value.set(.09,.11,.1)}
+      m.material=coat
       m.visible=true
       m.castShadow=m.receiveShadow=false
       // The entrance offsets its meshes while the counter runs.
-      m.position.y=0
+      m.position.y=m.userData.restY??m.position.y
     })
     return {group,start:stages[name]??.25,y:group.position.y}
   })
-  const target=new T.Target(1,1,{samples:2})
-  return {target,render(renderer,t,aspect,portrait){
-    const u=smooth(t,0,.94)
-    growth.value=5+30*smooth(t,-.1,.84)
+  const target=new T.Target(1,1,{samples:window.exhibitBoot.phone?0:2})
+  return {target,dispose(){
+    target.dispose()
+    hall.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.uniforms.paint.value?.dispose();m.material.dispose()}})
+  },render(renderer,t,aspect,portrait){
+    const u=smooth(t,0,.79)
+    growth.value=5+30*smooth(t,-.1,.78)
     for(const {group,start,y} of pieces){
       const v=smooth(t,start-.09,start+.22)
       group.visible=v>0
       group.position.y=y+5.6*(1-v)**2
     }
-    const angle=-.81+.64*u
+    const angle=-.72+.72*u
     const dist=Math.max(70-4*u,(portrait?70:115)/aspect)
     camera.aspect=aspect
-    camera.position.set(dist*Math.sin(angle),28-17*u,dist*Math.cos(angle))
+    camera.position.set(dist*Math.sin(angle),26-15*u,dist*Math.cos(angle))
     camera.lookAt(0,9.5,0)
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8]=portrait?0:-.32
@@ -199,7 +182,7 @@ void main(){
     float t=smoothstep(1.91,3.13,time);
     vec2 f=p/(.73+.20*t)+vec2(0.,-.066+.065*t);
     vec2 tc=f*vec2(1840./2400.,1.)+.5;
-    vec3 lines=texture2D(front,vec2(tc.x,1.-tc.y)).rgb;
+    vec3 lines=pow(texture2D(front,vec2(tc.x,1.-tc.y)).rgb,vec3(.74));
     float draw=2.13*(time-1.93)-abs(f.x)-.43*(.46-f.y);
     float trace=smoothstep(-.18,.08,draw+fleck*.32);
     vec2 grid=abs(fract(f*18.+.5)-.5);
@@ -234,13 +217,13 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 
-export function historyFilm(renderer,model,edges){
+export function historyFilm(renderer,model){
   const scene=new T.Scene(),camera=new T.Ortho(-1,1,1,-1,0,1)
   const loader=new T.TextureLoader()
-  const timber=timberModel(model)
+  let timber=model?timberModel(model):null
   const uniforms={
     time:{value:0},aspect:{value:1},portrait:{value:0},
-    building:{value:timber.target.texture},front:{value:elevation(edges)},
+    building:{value:timber?.target.texture??null},front:{value:texture('assets/misc/south-cad.png')},
     plan:{value:texture('assets/misc/temple-plan.png')},mural:{value:new Texture()},
     cropStart:{value:new T.Vec2()},cropSize:{value:new T.Vec2(1,1)}
   }
@@ -256,14 +239,22 @@ export function historyFilm(renderer,model,edges){
     fragmentShader:film,depthTest:false,depthWrite:false}))
   scene.add(screen)
   return {
+    attach(full){
+      timber=timberModel(full)
+      uniforms.building.value=timber.target.texture
+    },
     draw(time){
       const aspect=innerWidth/innerHeight, portrait=aspect<=1
-      if(time<1.3)timber.render(renderer,time,aspect,portrait)
+      if(time<1.3&&timber)timber.render(renderer,time,aspect,portrait)
+      if(time<1.3&&!timber)time=2+Math.min(time,.89)
       uniforms.time.value=time
       uniforms.aspect.value=aspect
       uniforms.portrait.value=Number(portrait)
       renderer.render(scene,camera)
     },
-    release(){timber.target.setSize(1,1)}
+    release(){
+      if(!model){timber?.dispose();timber=null;uniforms.building.value=null}
+      else timber.target.setSize(1,1)
+    }
   }
 }

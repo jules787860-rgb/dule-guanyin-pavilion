@@ -61,145 +61,129 @@ export function ornament(name,size=1024){
  ornaments.set(name,map)
  return map
 }
-// The two leaves share the pavilion's actual eight-sided caisson mesh. Rotate
-// its underside towards the visitor and compress the depth to a door relief.
+// Eight radial shutters retract behind a fixed octagonal timber surround.
+// The original caisson is the outer relief. Its inner two painted registers
+// counter-rotate to the next set of 45-degree joints before the aperture opens.
 function caissonScreen(scene,caisson,back,wood,clock){
- let geometry
- caisson.traverse(m=>{if(m.isMesh)geometry=m.geometry})
- geometry.computeBoundingBox()
- const bounds=geometry.boundingBox,center=bounds.getCenter(new T.Vec3())
- const size=bounds.getSize(new T.Vec3())
- const radius=1.76
- const half=size.x*.5
- const leaves=[]
- const emblem={value:ornament('well')},opening={value:0},approach={value:0}
- const corner={value:ornament('spandrel',512)}
- for(const side of [-1,1]){
-   const leaf=new T.Group()
-   leaf.position.set(0,2.52,back)
-   scene.add(leaf)
-   leaves.push(leaf)
-   const uniforms={wood:{value:wood},clock,emblem,opening,approach,corner,side:{value:side},origin:{value:center},halfSpan:{value:half}}
-   const panel=new T.Mesh(new T.Plane(2.49,4.98),new T.Shader({
-     uniforms,vertexShader:vertex,fragmentShader:light+`
-       uniform sampler2D wood,corner;
-       uniform float side,opening,approach;
-       float trim(float d,float r,float w){return 1.-smoothstep(w,w+fwidth(d),abs(d-r));}
-       void main(){
-         vec2 p=vec2(st.x*2.49+(side-1.)*1.245,st.y*4.98-2.65);
-         vec2 a=abs(p);
-         float r=max(max(a.x,a.y),dot(a,vec2(.707107)));
-         float grain=texture2D(wood,p*vec2(.86,.27)).r;
-         float groove=abs(fract(p.x*2.5+.5)-.5);
-         float recess=1.-smoothstep(.006,.015,groove);
-         vec3 c=vec3(.316,.114,.067)*(.42+grain*1.14)*(.92-.14*recess);
-         vec3 gold=vec3(.702,.503,.265)*(.49+grain);
-         c=mix(c,vec3(.038,.15,.136)*(.44+grain),1.-smoothstep(1.84,1.85,r));
-         vec2 uv=(vec2(1.975,1.995)-a)/1.275;
-         vec4 inlay=texture2D(corner,vec2(uv.x,1.-uv.y));
-         c=mix(c,inlay.rgb*(.5+.74*grain),inlay.a*.9);
-         float frame=max(a.x,a.y-.02);
-         float bead=abs(mod(max(abs(p.x),abs(p.y))>1.91?min(a.x,a.y):0.,.245)-.1225);
-         float pin=length(vec2(frame-1.946,bead));
-         float glint=max(.0,1.-pin/.028);
-         c*=1.-.45*exp(-max(.0,r-1.74)*14.);
-         c=mix(c,gold,clamp(trim(r,1.784,.013)+.65*trim(r,1.83,.005)
-            +.88*trim(frame,1.93,.005)+trim(frame,1.98,.009)+.48*trim(frame,1.89,.003),0.,1.));
-         c+=gold*glint*(1.+approach*.6);
-         c*=.49+.51*smoothstep(.0,.023,a.x);
-         c*=.77+.31*smoothstep(-2.,1.,p.y);
-         c+=vec3(1.,.64,.24)*exp(-a.x*45.)*(.025+sin(opening*3.14159));
-         gl_FragColor=vec4(mist(c),1.);
-       }`
+ const frame=new T.Group()
+ frame.position.set(0,2.52,back)
+ scene.add(frame)
+ const uniforms={wood:{value:wood},clock,emblem:{value:ornament('well',1536)},
+   opening:{value:0},approach:{value:0},corner:{value:ornament('spandrel',512)}}
+ const common=light+`
+   uniform sampler2D wood,corner,emblem;
+   uniform float approach,opening;
+   float oct(vec2 p){p=abs(p);return max(max(p.x,p.y),.707107*(p.x+p.y));}
+   float trim(float d,float r,float w){return 1.-smoothstep(w,w+max(.0001,fwidth(d)),abs(d-r));}
+   mat2 spin(float t){return mat2(cos(t),sin(t),-sin(t),cos(t));}
+   vec3 gold=vec3(.95,.662,.28);
+ `
+ function plane(w,h,z,frag,extra={}){
+   const mesh=new T.Mesh(new T.Plane(w,h),new T.Shader({
+     vertexShader:vertex,fragmentShader:common+frag,uniforms:{...uniforms,...extra}
    }))
-   panel.position.set(side*1.245,-.16,0)
-   leaf.add(panel)
-   const relief=new T.Mesh(geometry,new T.Shader({
-     side:T.twoSides,uniforms,
-     vertexShader:`
-       uniform vec3 origin;
-       uniform float halfSpan;
-       varying vec3 world,face,local;
-       void main(){
-         local=(position-origin)/halfSpan;
-         face=normalize(vec3(normal.x,normal.z,-normal.y));
-         world=(modelMatrix*vec4(position,1.)).xyz;
-         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-       }`,
-     fragmentShader:light+`
-       uniform float side;
-       uniform sampler2D wood,emblem;
-       uniform float opening,approach;
-       varying vec3 local,face;
-       void main(){
-         if(local.x*side<0. || abs(world.x)>2.01)discard;
-         vec2 p=local.xz, a=abs(p);
-         float r=max(max(a.x,a.y),dot(a,vec2(.707107)));
-         float beam=abs(min(a.x,a.y)-.414214*max(a.x,a.y));
-         float cut=1.-smoothstep(.007,.019,beam);
-         vec3 n=normalize(face);
-         vec3 lampDir=normalize(vec3(-.48,.65,.66));
-         float facing=abs(n.z),lit=max(0.,dot(n,lampDir));
-         float grain=texture2D(wood,p*vec2(2.,2.)).r;
-         // The normalised eight-sided boundary has apothem 1.
-         // Use local coordinates so the painted halves travel with their hinges.
-         vec4 enamel=texture2D(emblem,vec2(p.x,-p.y)*.454+.5);
-         float nearDoor=1.-smoothstep(4.,13.,length(world-cameraPosition));
-         float gild=smoothstep(.5,.86,enamel.r);
-         float settle=smoothstep(-.1,.26,approach*1.36-r);
-         float trace=exp(-abs(r-approach*1.22)*16.)*smoothstep(.0,.2,approach);
-         float ridge=abs(r-.91);
-         float ledge=abs(r-.692);
-         vec3 woodcut=mix(vec3(.088,.22,.217),vec3(.47,.276,.112),cut);
-         vec3 base=mix(woodcut,enamel.rgb,enamel.a*.93);
-         float occlusion=.48+.36*facing+.24*lit;
-         occlusion*=1.-.28*exp(-min(ridge,ledge)*39.);
-         occlusion*=1.-.21*exp(-beam*54.)*smoothstep(.48,.67,r);
-         vec3 c=base*(.66+.58*grain)*occlusion;
-         c+=vec3(.32,.219,.11)*gild*(.22+settle*.71+trace*1.36);
-         c+=vec3(.61,.342,.095)*exp(-abs(r-.707)*56.)*(.26+.41*approach);
-         c+=vec3(.53,.311,.09)*cut*smoothstep(.71,.74,r)*approach;
-         float wave=.94+.06*sin(clock*1.55-r*8.);
-         c*=.35+.65*smoothstep(.001,.009,a.x);
-         c+=vec3(1.,.645,.246)*wave*(.19+.29*approach)*exp(-r*r*21.);
-         c+=vec3(.96,.66,.31)*(.15+.24*nearDoor)*exp(-r*6.);
-         c+=vec3(1.,.75,.42)*exp(-abs(p.x)*106.)*(.035+.86*sin(opening*3.14159));
-         gl_FragColor=vec4(mist(c),1.);
-       }`
-   }))
-   relief.scale.set(radius/half,.30/size.y,radius/half)
-   relief.rotation.x=-Math.PI/2
-   relief.position.set(-center.x*relief.scale.x,-center.z*relief.scale.z,.32+bounds.min.y*relief.scale.y)
-   leaf.add(relief)
+   mesh.position.z=z;frame.add(mesh)
+   return mesh
  }
- // Localised spill catches the centre seam and widens with the receding panels.
- const spill=new T.Mesh(new T.Plane(5.64,5.3),new T.Shader({
-   transparent:true,depthWrite:false,blending:T.additive,uniforms:{clock,opening,approach},
-   vertexShader:`varying vec2 p;void main(){
-     p=position.xy;
-     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-   }`,
-   fragmentShader:`varying vec2 p;uniform float opening,clock,approach;
-    void main(){
-      float pulse=.935+.065*sin(clock*1.69);
-      float r=length(p);
-      float split=sin(opening*3.14159);
-      float seam=abs(abs(p.x)-opening*2.1);
-      float ember=exp(-r*r*1.7)*(.065+.3*approach)*pulse*(1.-smoothstep(.0,.42,opening));
-      float ray=exp(-seam*4.-p.y*p.y*.29)*.36+exp(-seam*34.)*.35;
-      float veil=split*exp(-r*r*.32)*.24;
-      float fade=1.-smoothstep(1.86,2.51,max(abs(p.x),abs(p.y)));
-      gl_FragColor=vec4(1.,.605,.215,(ember+ray*split+veil)*fade);
-    }`
- }))
- spill.position.set(0,2.52,back+.38)
+ const frameBoard=plane(4.16,4.98,0,`
+   void main(){
+     vec2 p=vec2(world.x,world.y-2.52),a=abs(p);
+     float r=oct(p);
+     if(r<1.765)discard;
+     float g=texture2D(wood,p*vec2(.86,.27)).r;
+     vec3 c=mix(vec3(.267,.086,.041),vec3(.043,.145,.136),1.-smoothstep(1.835,1.85,r));
+     vec4 v=texture2D(corner,vec2(1.,-1.)*(1.99-a)/1.28+vec2(0.,1.));
+     c=mix(c,v.rgb,v.a*.89)*(.48+g);
+     float edge=max(a.x,a.y-.02);
+     float stud=length(vec2(edge-1.946,abs(mod(min(a.x,a.y),.245)-.1225)));
+     c+=gold*(.8*trim(r,1.78,.009)+.46*trim(r,1.83,.005)+.44*trim(edge,1.921,.006)
+       +.62*trim(edge,1.98,.008)+.95*(1.-smoothstep(.0,.028,stud)));
+     gl_FragColor=vec4(mist(c),1.);
+   }`)
+ frameBoard.position.y=-.16
+ let g
+ caisson.traverse(m=>{if(m.isMesh)g=m.geometry})
+ g.computeBoundingBox()
+ const center=g.boundingBox.getCenter(new T.Vec3()),size=g.boundingBox.getSize(new T.Vec3())
+ const surround=new T.Mesh(g,new T.Shader({side:T.twoSides,uniforms,
+   vertexShader:vertex,fragmentShader:common+`
+   void main(){
+     vec2 p=vec2(world.x,world.y-2.52)/1.76;
+     float r=oct(p);
+     if(r<.885||r>1.)discard;
+     vec4 enamel=texture2D(emblem,p*.454+.5);
+     float side=abs(dot(normalize(normalW),normalize(vec3(-.48,.65,.66))));
+     vec3 c=mix(vec3(.104,.18,.15),enamel.rgb,enamel.a)*(.58+side*.66);
+     c+=gold*(.53*trim(r,.981,.004)+.58*trim(r,.889,.005)+.24*trim(r,.924,.003));
+     gl_FragColor=vec4(mist(c),1.);
+   }`}))
+ surround.rotation.x=-Math.PI/2
+ surround.scale.set(3.52/size.x,.20/size.y,3.52/size.z)
+ surround.position.set(-center.x*surround.scale.x,-center.z*surround.scale.z,.25+g.boundingBox.min.y*surround.scale.y)
+ frame.add(surround)
+ // Each blade has a separate local pivot and carries a continuous eighth of the pattern.
+ const blades=[]
+ for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4
+   const blade=plane(1.69,1.46,.047,`
+     uniform float angle;
+     void main(){
+       vec2 p=vec2(world.x,world.y-2.52)/1.76;
+       if(oct(p)>1.)discard;
+       vec2 q=(st-.5)*vec2(1.69,1.46)+vec2(.84,0.);
+       float seam=q.x*.414214-abs(q.y);
+       if(seam<-.001)discard;
+       vec2 local=spin(angle)*q/1.76;
+       float r=oct(local),a=atan(local.y,local.x);
+       float outer=smoothstep(.015,.47,opening),inner=smoothstep(.115,.54,opening);
+       float turn=r>.65?outer*.785398:r>.327?-inner*1.570796:outer*2.356194;
+       // Project between two octagons so turning the bands never uncovers a corner.
+       vec2 tile=spin(turn)*local;
+       tile*=r/max(.00001,oct(tile));
+       vec4 pigment=texture2D(emblem,tile*.454+.5);
+       float g=texture2D(wood,local*2.).r;
+       vec3 c=mix(vec3(.060,.165,.149),pigment.rgb,pigment.a)*(.65+.71*g);
+       float gild=smoothstep(.43,.88,pigment.r);
+       float track=abs(min(abs(r-.65),abs(r-.327)));
+       float key=cos(32.*(a+turn));
+       float tooth=smoothstep(.12,.3,key)*trim(track,.017,.012);
+       float sweep=pow(.5+.5*cos(a+turn-3.*opening-clock*.21),5.);
+       c*=1.-.48*exp(-track*48.);
+       c+=gold*(gild*(.24+.54*approach+.63*sweep)+.48*tooth+.69*trim(track,.0,.005));
+       float joint=1.-smoothstep(.0,.008,seam);
+       c=mix(c,vec3(.058,.022,.009),.56*joint);
+       c+=gold*exp(-abs(seam)*112.)*(.13+.93*sin(3.141593*opening));
+       c+=gold*exp(-r*r*22.)*(.18+.43*approach);
+       gl_FragColor=vec4(mist(c),1.);
+     }`,{angle:{value:angle}})
+   blades.push({blade,angle})
+ }
+ const spill=plane(4.3,4.3,.29,`
+   void main(){
+     vec2 p=vec2(world.x,world.y-2.52);
+     float r=oct(p),a=atan(p.y,p.x);
+     float u=smoothstep(.39,1.,opening),peak=sin(3.141593*opening);
+     float edge=abs(r-1.57*u);
+     float gleam=.22+.78*pow(.5+.5*cos(8.*a+opening*6.28),3.);
+     float glow=(.27*approach+.045)*exp(-r*r*1.65)*(1.-u);
+     glow+=peak*gleam*(.52*exp(-edge*6.)+.41*exp(-edge*39.));
+     glow+=.29*exp(-abs(r-1.556)*19.)*approach;
+     gl_FragColor=vec4(1.,.652,.244,glow);
+   }`)
+ Object.assign(spill.material,{transparent:true,depthWrite:false,blending:T.additive})
  spill.renderOrder=3
- scene.add(spill)
  return (amount,distance)=>{
-   approach.value=T.math.smoothstep(distance,3.62,4.83)
-   spill.visible=amount<.995
-   opening.value=amount
-   leaves.forEach((leaf,i)=>{leaf.position.x=(i?1:-1)*amount*2.1})
+   frame.visible=distance<5.91
+   uniforms.approach.value=T.math.smoothstep(distance,3.62,4.83)
+   uniforms.opening.value=amount
+   const u=T.math.smoothstep(amount,.39,1)
+   for(const {blade,angle} of blades){
+     const turn=angle+.54*u
+     blade.visible=u<.9999
+     blade.rotation.z=turn
+     const r=.84+2.03*u
+     blade.position.set(Math.cos(turn)*r,Math.sin(turn)*r,.054-.046*u)
+   }
  }
 }
 export function architecture(scene,clock,caisson){

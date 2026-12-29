@@ -48,7 +48,7 @@ void main(){
  col*=1.-dim*.64;
  gl_FragColor=vec4(mix(mix(mist(col),col,focus),texture2D(original,st).rgb,compare),1.);
 }`
-export function wallScroll(scene,clock,reduced){
+export function wallScroll(clock,reduced){
  const loader=new T.TextureLoader()
  const layers=reliefs(reduced)
  // A complete set of thumbnails keeps both walls visible on a slow connection.
@@ -90,15 +90,8 @@ export function wallScroll(scene,clock,reduced){
      if(!sharp.has(i))install(i,image)
    },undefined,()=>sharpen(i+1))
  })
- let lastBay=-1
- function approach(z){
-   const near=Math.min(7,Math.max(0,Math.floor(-z/bay)))
-   if(lastBay===near)return
-   lastBay=near
-   for(const i of [near,near+1,near-1]){
-     if(i>=0&&i<8){sharpen(i+1);sharpen(16-i)}
-   }
- }
+ // The atlas alone uses animated reconstructions and the original page comparator.
+ // Its materials never get attached to the physical corridor.
  const panels=[]
  for(let i=0;i<16;i++){
    const side=i<8?-1:1, id=i+1, index=i<8?i:15-i
@@ -109,7 +102,6 @@ export function wallScroll(scene,clock,reduced){
    mesh.rotation.y=-side*Math.PI/2
    mesh.position.set(side*halfWidth,base+height/2,-bay*(index+.5))
    mesh.userData.artId=id
-   scene.add(mesh)
    panels.push({id,side,z:mesh.position.z,mesh,uniforms})
  }
  let raw=null,rawId=0,token=0
@@ -131,17 +123,80 @@ export function wallScroll(scene,clock,reduced){
    rawId=id
    panels[id-1].uniforms.original.value=image
  }
- function tick(z,hover,active,k,source,dt,d){
-   if(!active&&d.dolly<4.9)approach(z)
-   for(const art of panels){
-     const u=art.uniforms, selected=art.id===active
-     const brightness=art.id===hover||selected?1.37:Math.max(.08,1-Math.abs(z-art.z)*.098)
-     u.lit.value=T.math.damp(u.lit.value,brightness,4,dt)
-     layers.update(art.id,u,selected?'close':'wall',d)
+ return {panels,original,layers,sharpen,maps}
+}
+
+export const wallURL=id=>'assets/murals/wall/'+id+'.webp'
+export function originals(scene,clock){
+ const loader=new T.TextureLoader()
+ const maps=Array.from({length:16},(_,i)=>{
+   const t=new Texture()
+   t.anisotropy=lite?2:4
+   loader.load(wallURL(i+1),img=>{t.image=img;t.needsUpdate=true},undefined,async()=>{
+     const image=await crop(i+1)
+     if(image){t.image=image;t.needsUpdate=true}
+   })
+   return t
+ })
+ const high=new Texture()
+ high.anisotropy=4
+ let ticket=0,large=0
+ async function crop(id){
+   const img=await loader.loadAsync(muralURL(id,'source/')).catch(()=>null)
+   if(!img)return
+   const [l,t,r,b]=plate(id).crop
+   const canvas=document.createElement('canvas')
+   canvas.width=r-l;canvas.height=b-t
+   canvas.getContext('2d').drawImage(img,-l,-t)
+   return canvas
+ }
+ async function detail(id){
+   const key=++ticket
+   if(large===id)return
+   const canvas=await crop(id)
+   if(key!==ticket||!canvas)return
+   high.dispose();high.image=canvas;high.needsUpdate=true;large=id
+ }
+ const panels=maps.map((map,i)=>{
+   const id=i+1,side=id<=8?1:-1,z=-bay*(i%8+.5)
+   const neighbor=step=>Math.floor((i+step)/8)===Math.floor(i/8)?maps[i+step]:map
+   const uniforms={clock,art:{value:map},left:{value:neighbor(side)},right:{value:neighbor(-side)},
+     focus:{value:0},dim:{value:0},lit:{value:0}}
+   const mesh=new T.Mesh(new T.Plane(bay+.0001,height),new T.Shader({
+     uniforms,vertexShader:vertex,fragmentShader:light+`
+       uniform sampler2D art,left,right;
+       uniform float focus,dim,lit;
+       void main(){
+         float margin=.022*(1.-focus);
+         float x=mix(margin,1.-margin,st.x);
+         vec3 c=texture2D(art,vec2(x,st.y)).rgb;
+         if(margin>.0001){
+           if(x<2.*margin)c=mix(texture2D(left,vec2(1.-2.*margin+x,st.y)).rgb,c,smoothstep(0.,2.*margin,x));
+           if(x>1.-2.*margin)c=mix(c,texture2D(right,vec2(x-1.+2.*margin,st.y)).rgb,smoothstep(1.-2.*margin,1.,x));
+         }
+         float depth=4.145-world.y;
+         float dz=world.z-lampZ();
+         float beam=exp(-dz*dz/(1.29+.82*depth))*flame(lampZ());
+         float wash=exp(-.31*pow(abs(depth-1.42),2.));
+         float edge=smoothstep(.0,.12,st.y)*smoothstep(.0,.154,1.-st.y);
+         vec3 lamp=vec3(.65,.66,.65)+vec3(.47,.35,.21)*beam*(.4+.72*wash);
+         vec3 wall=mist(c*lamp*(.55+.45*edge)*(.94+.24*lit));
+         gl_FragColor=vec4(mix(wall,c,focus)*(1.-.74*dim),1.);
+       }`
+   }))
+   mesh.rotation.y=-side*Math.PI/2
+   mesh.position.set(side*halfWidth,base+height/2,z)
+   scene.add(mesh)
+   return {id,side,z,uniforms}
+ })
+ function tick(z,hover,active,k,dt){
+   for(const {id,z:at,uniforms:u} of panels){
+     const selected=id===active
+     u.art.value=selected&&large===id?high:maps[id-1]
      u.focus.value=selected?k:0
      u.dim.value=selected?0:k
-     u.compare.value=selected?T.math.damp(u.compare.value,source&&art.id===rawId?1:0,13,dt):0
+     u.lit.value=T.math.damp(u.lit.value,id===hover?1.4:Math.max(.08,1-Math.abs(z-at)*.098),4,dt)
    }
  }
- return {panels,original,tick,layers,sharpen,approach}
+ return {panels,tick,detail}
 }

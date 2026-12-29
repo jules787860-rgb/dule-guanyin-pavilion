@@ -1,3 +1,4 @@
+import {procession} from './relics.js'
 import * as T from '../entrance-core.js'
 import {va as Cylinder,ta as Box} from '../module-core-2.js'
 import {a as merge} from '../module-core-1.js'
@@ -182,51 +183,9 @@ function chamber(room,clock){
  room.add(flames)
 }
 
-// Both fields are depth tested behind the statue. The broad light is rooted
-// at the dais. The smaller disc follows the projected position of the head.
-function aureole(room,uniforms){
+// A wash of light remains fixed in the hall, with no disc attached to the head.
+function backlight(room,uniforms){
  const plane=`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
- const disc=new T.Mesh(new T.Plane(30,30),new T.Shader({
-   uniforms:{...uniforms,haloMap:{value:ornament('halo',1536)}},transparent:true,depthWrite:false,blending:T.additive,
-   vertexShader:plane,
-   fragmentShader:`
-    uniform float clock,formation;
-    uniform sampler2D haloMap;
-    varying vec2 p;
-    float line(float r,float w){return 1.-smoothstep(w,w+max(.001,fwidth(r)),abs(r));}
-    void main(){
-      float r=length(p),a=atan(p.y,p.x);
-      float on=smoothstep(.35,.96,formation);
-      float pulse=sin(clock*.545);
-      float radius=3.91+.045*pulse;
-      float edge=r-radius;
-      vec4 halo=texture2D(haloMap,p/(radius*2.83)+.5);
-      float ray=sin(17.*a+.36*sin(9.*a+clock*.13));
-      float lace=sin(41.*a+ray*.73+clock*.09);
-      float fine=sin(113.*a+.31*cos(21.*a-clock*.18));
-      float rays=(.082*ray+.037*lace+.022*fine);
-      float aperture=smoothstep(.3,2.9,r)*(1.-smoothstep(5.,11.6,r));
-      float aura=.50*exp(-r*r*.032)+.105*exp(-r*r*.008);
-      float nimbus=.26*exp(-abs(edge)*1.86)+.082*exp(-abs(edge)*8.);
-      float sweep=.5+.5*cos(a*2.+clock*.22);
-      float contour=.34*line(edge,.010)+.21*line(edge+.18,.007)
-         +.095*line(edge-.94,.009);
-      // Fine lotus leaves read in transmitted gold, with a deeper outer glaze.
-      float leaf=pow(.5+.5*cos(a*18.-1.57),.55);
-      float petal=abs(edge-.21-1.01*leaf);
-      float field=smoothstep(-.1,.18,edge)*(1.-smoothstep(.11,1.18,edge-.72*leaf));
-      float filigree=.074*exp(-petal*32.)+.057*field;
-      vec3 c=vec3(1.,.562,.184)*(aura+nimbus+rays*aperture);
-      c+=vec3(1.,.81,.413)*(contour+filigree);
-      c+=halo.rgb*halo.a*(.245+.22*sweep);
-      c+=vec3(.23,.195,.132)*exp(-r*r*.124);
-      gl_FragColor=vec4(c,on*(1.-smoothstep(9.,14.9,r)));
-    }`
- }))
- disc.position.set(0,14.14,-2.49)
- disc.renderOrder=1
- room.add(disc)
-
  const screen=new T.Mesh(new T.Plane(27,24),new T.Shader({
    uniforms,transparent:true,depthWrite:false,blending:T.additive,vertexShader:plane,
    fragmentShader:`uniform float clock,formation,invitation;
@@ -239,16 +198,15 @@ function aureole(room,uniforms){
       float curtain=exp(-u*u*1.45)*(.074+.15*strand)*smoothstep(0.,3.,height);
       float light=exp(-.72*abs(p.x)-.05*height)*.41*(1.-formation);
       float foot=exp(-.095*p.x*p.x-.42*pow(abs(height-1.55),2.));
-      float arch=length(vec2(p.x*.16,(height-9.8)*.096));
-      float edge=.075*exp(-abs(arch-1.)*9.)*smoothstep(1.2,5.,height);
       float fall=1.-smoothstep(17.,23.95,height);
-      float power=(curtain+light+.34*foot+edge*formation)*fall;
+      float veil=exp(-.12*p.x*p.x-.036*(height-13.)*(height-13.));
+      float power=(curtain+light+.34*foot+.27*veil*formation)*fall;
       gl_FragColor=vec4(1.,.537,.169,power*invitation);
     }`
  }))
  screen.position.set(0,12,-3.3)
  room.add(screen)
- return disc
+
 }
 
 // Seeded motes rise through the shaft before the first surface grains settle.
@@ -285,14 +243,15 @@ function incense(room,uniforms){
  room.add(sparks)
 }
 
-export function rotunda(scene,clock,renderer){
+export function rotunda(scene,clock,renderer,maps){
  const room=new T.Group()
  room.position.z=center
  room.visible=false
  scene.add(room)
  const uniforms={clock,formation:{value:0},density:{value:10},invitation:{value:0}}
  chamber(room,clock)
- const halo=aureole(room,uniforms)
+ procession(room,maps,uniforms)
+ backlight(room,uniforms)
  incense(room,uniforms)
  let ready=false,loading=false,retryAt=0,attempts=0
  return (walk,camera,d,focus)=>{
@@ -322,16 +281,11 @@ export function rotunda(scene,clock,renderer){
    camera.position.y=1.92+.37*tilt+.78*lift
    camera.position.x=-.04*lift+d.yaw*(.22-.17*lift)*tilt
    const sight=2.77+4.33*tilt+2.67*smooth(u,.44,.88)+.78*lift
-   // Keep the glow behind the head along the visitor's sightline as the angle steepens.
-   const headY=13.53,headZ=1.26,headX=-.24
-   const slope=(headY-camera.position.y)/(distance-headZ)
-   halo.position.y=headY+(headZ-halo.position.z)*slope
-   halo.position.x=headX+(headX-camera.position.x)*(headZ-halo.position.z)/(distance-headZ)
-   halo.rotation.x=Math.atan(slope)
-   halo.scale.setScalar(.84)
-   const aim=Math.atan2(sight-camera.position.y,distance-1.74)
+   const aim=Math.atan2(sight-camera.position.y,distance-2.11)
    camera.rotation.x=T.math.lerp(camera.rotation.x,aim,smooth(u,.04,.34))-d.pitch*.018*tilt
-   camera.rotation.y*=1-smooth(u,0,.26)
+   const view=smooth(u,.28,.41)*(1-smooth(u,.53,.78))
+   camera.rotation.y=camera.rotation.y*(1-smooth(u,0,.26))+d.panRoom*view*(mobile?1:.79)
+   camera.rotation.x*=1-.89*view*smooth(Math.abs(d.panRoom),0,.99)
    camera.fov=T.math.lerp(camera.fov,mobile?74:46,framing)
    uniforms.formation.value=ready?smooth(u,.0,.429):0
    uniforms.density.value=renderer.domElement.height/85

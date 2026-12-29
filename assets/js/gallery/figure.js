@@ -44,6 +44,15 @@ const shared=`
  }
  float tide(vec3 p){return formation*1.58-.49*p.y/15.2912+.045*sin(p.x*4.+p.y*2.);}
 `
+// 1-1 section, A-sec2 / etqbx, outlines 67B and 67D–67F.
+// Horizontal profile midpoints move south by about 1.1 m from the skirt
+// at 1.5 m to the head at 12.6 m. R03 already includes part of that lean.
+// Add only the residual in depth, keeping the 5-5 elevation and lotus fixed.
+export function inclination(y){
+ const t=Math.min(1,Math.max(0,(y-1.1)/6.7))
+ const u=Math.min(1,Math.max(0,(y-11.7)/3.6))
+ return .47*t*t*(3-2*t)+.105*u*u*(3-2*u)
+}
 export async function figure(room,uniforms){
  const scene=await loadModel('guanyin')
  scene.updateMatrixWorld(true)
@@ -56,6 +65,13 @@ export async function figure(room,uniforms){
  for(let i=0;i<positions.length/3;i++){
    v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(model.matrixWorld).toArray(positions,3*i)
    v.fromBufferAttribute(g.attributes.normal,i).transformDirection(model.matrixWorld).toArray(normals,3*i)
+ }
+ for(let i=0;i<positions.length;i+=3){
+   const y=positions[i+1],slope=(inclination(y+.005)-inclination(y-.005))/.01
+   positions[i+2]+=inclination(y)
+   v.fromArray(normals,i)
+   v.y-=slope*v.z
+   v.normalize().toArray(normals,i)
  }
  g.setAttribute('position',new Attribute(positions,3))
  g.setAttribute('normal',new Attribute(normals,3))

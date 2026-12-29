@@ -7,7 +7,7 @@ export const lite=boot.low
 // add the same bytes twice. Reserve completion for decoding and GPU setup.
 const received=new Map()
 const homeFile=boot.phone?'pavilion-lite.glb':typeof DecompressionStream==='function'?'pavilion.glb.gz':'pavilion.glb'
-const sizes={'pavilion.glb':16854192,'pavilion.glb.gz':9618311,'pavilion-lite.glb':6213168}
+const sizes={'pavilion-lite.glb': 5407456, 'pavilion.glb.gz': 16069308, 'pavilion.glb': 33445352}
 const total=sizes[homeFile]+14718180+502416
 let loaded=0
 function report(key,bytes){
@@ -28,7 +28,7 @@ export async function download(url,key=url){
   }
   arm()
   try{
-    const response=await fetch(url,{signal:controller.signal})
+    const response=await fetch(url+(url.startsWith('assets/misc/pavilion')?'?v=20':''),{signal:controller.signal})
     if(!response.ok)throw Error(url+' HTTP '+response.status)
     const progress=n=>{
       if(key==='pavilion'){
@@ -63,10 +63,10 @@ export function outlines(){
 
 export async function model(name){
   const home=name==='pavilion'
-  const full=home?'pavilion':'guanyin-r03'
-  const small=name+'-lite.glb'
-  const original=full+'.glb'
-  const file=home?homeFile:boot.phone?small:original+(typeof DecompressionStream==='function'?'.gz':'')
+  const film=name==='history'
+  const original=home||film?'pavilion.glb':'guanyin-r03.glb'
+  const file=home?homeFile:!film&&boot.phone?'guanyin-lite.glb':
+    original+(typeof DecompressionStream==='function'?'.gz':'')
   const loader=new T.Loader().setMeshoptDecoder(T.decoder)
   async function read(path){
     let bytes=await download('assets/misc/'+path,home?'pavilion':null)

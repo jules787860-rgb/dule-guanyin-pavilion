@@ -129,3 +129,10 @@ body #sound[aria-pressed=true]:after{background-image:url(../guanyin/ui-bell.svg
  body[data-view=painting] #sound{top:calc(2vh + 46px)}
 }
 @media(prefers-reduced-motion:reduce){.well-progress img{mask-image:none}}
+
+@media(max-width:850px){
+ #gallery #route[data-stage="3"] .gallery-instruction{
+   position:absolute;left:50%;right:auto;transform:translateX(-50%);
+   bottom:calc(max(2vh,env(safe-area-inset-bottom)) + 48px);
+ }
+}

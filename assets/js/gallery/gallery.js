@@ -1,9 +1,7 @@
-import {annotations} from './annotations.js'
 import * as T from '../entrance-core.js'
 import {architecture,bay,base,height,length,halfWidth} from './timber.js'
-import {wallScroll,muralURL,nameOf} from './murals.js'
+import {wallScroll,originals,wallURL,nameOf} from './murals.js'
 import {waterWords} from './water.js'
-import {plate} from './plates.js'
 import {reflection} from './reflection.js'
 import {atmosphere,lanternLight} from './air.js'
 
@@ -27,7 +25,7 @@ export function gallery(renderer,d,caisson){
      </div>
      <div class="foot">
        <div class="track" role="group" aria-label="前往长廊位置">${Array.from({length:8},(_,i)=>
-         '<button data-bay="'+i+'" aria-label="前往'+nameOf(i+1)+'与'+nameOf(16-i)+'"><i></i></button>').join('')}</div>
+         '<button data-bay="'+i+'" aria-label="前往'+nameOf(i+1)+'与'+nameOf(9+i)+'"><i></i></button>').join('')}</div>
        <button id="contemplate" hidden>${icon('expand')}静观</button>
        <div class="gallery-instruction"><i></i></div>
        <button id="nearest">观画${next}</button>
@@ -35,13 +33,12 @@ export function gallery(renderer,d,caisson){
      <div class="gallery-cursor" hidden></div>
    </div>
    <div id="study" hidden>
-     <div class="hud"><div class="focus-name"><span></span><small>AI 修复图</small></div>
+     <div class="hud"><div class="focus-name"><span></span><small>原始图版</small></div>
        <button id="release">返回长廊${close}</button></div>
      <div class="foot">
        <button id="previous" aria-label="上一铺">${back}<span class="wide">上一铺</span></button>
        <div class="compare">
          <button id="less" class="zoom" aria-label="缩小">−</button>
-         <button id="compare">查看原图</button>
          <button id="more" class="zoom" aria-label="放大">＋</button>
        </div>
        <button id="next" aria-label="下一铺"><span class="wide">下一铺</span>${next}</button>
@@ -61,8 +58,10 @@ export function gallery(renderer,d,caisson){
  const scene=new T.Scene(),camera=new T.Camera(60,1,.04,70)
  const clock={value:0}
  let finale,hall,openDoors,scroll,reflect,air,words,shown=false,blend=0,focus=null,closing=false,k=0,hover=null
- let zoom=1,desired=1,panX=0,panY=0,touchYaw=0,source=false,request=0,drag
+ let zoom=1,desired=1,panX=0,panY=0,touchYaw=0,drag
  let lastIndex=-1,prevDraw=0,mouse=null,lastPos=-1,oldAngle=0,transition=1
+ let panAim=0
+ d.panRoom=0
  const quiet=get('contemplate')
  let wakeTimer
  function wake(){
@@ -86,19 +85,13 @@ export function gallery(renderer,d,caisson){
    travel(1+(threshold-1)*(bayIndex+.5)*bay/(length+.94))
  }
  const oldPos=new T.Vec3(),goal=new T.Vec3(),ray=new T.Vec3()
- const tags=annotations(study,(x,y,magnification)=>{
-   if(magnification>1)d.sound.play('ink',x/50-1)
-   desired=magnification
-   panX=bay*(x*.01-.5)
-   panY=height*(.5-y*.01)
- })
  function prepare(){
    if (scroll)return
    openDoors=architecture(scene,clock,caisson)
-   hall=rotunda(scene,clock,renderer)
-   scroll=wallScroll(scene,clock,reduced)
-   if(d.dolly<1)scroll.approach(0)
-   finale=ending(root,renderer,scroll,d,reduced,travel)
+   scroll=originals(scene,clock)
+   const atlas=wallScroll(clock,reduced)
+   hall=rotunda(scene,clock,renderer,atlas.maps)
+   finale=ending(root,renderer,atlas,d,reduced,travel)
    air=atmosphere(scene,clock)
    words=waterWords(scene,clock,reduced,d.sound)
    lanternLight(scene,clock,bay)
@@ -123,12 +116,12 @@ export function gallery(renderer,d,caisson){
    const h=camera.position.y+ray.y*distance
    if(h<base||h>base+height||z>=0||z<=-length||distance>17)return null
    const index=Math.floor(-z/bay)
-   return side===-1?index+1:16-index
+   return side===1?index+1:index+9
  }
  function index(open){
    if (open&&!catalogue.querySelector('.tiles [data-art]')){
      hud.querySelector('.tiles').innerHTML=scroll.panels.map(({id})=>
-       '<button data-art="'+id+'"><img alt="" src="'+muralURL(id,'thumb/')+'">'+nameOf(id)+'</button>').join('')
+       '<button data-art="'+id+'"><img alt="" src="'+wallURL(id)+'">'+nameOf(id)+'</button>').join('')
    }
    catalogue.hidden=!open
    route.inert=open
@@ -138,13 +131,7 @@ export function gallery(renderer,d,caisson){
      get('indexClose').focus({preventScroll:true})
    }
  }
- function resetDetail(resetZoom=true){
-   tags.clear()
-   source=false;request++
-   get('compare').textContent='查看原图'
-   study.querySelector('small').textContent='AI 修复图'
-   if(resetZoom){desired=1;panX=panY=0}
- }
+ function resetDetail(){desired=1;panX=panY=0}
  function select(id){
    if(!shown||closing)return
    index(false)
@@ -157,14 +144,13 @@ export function gallery(renderer,d,caisson){
      d.target=d.dolly
      k=0
    }
-   scroll.sharpen(id)
+   scroll.detail(id)
    focus=scroll.panels[id-1]
    resetDetail()
-   tags.select(focus)
    document.body.dataset.view='painting'
    route.hidden=true
    study.hidden=false
-   study.querySelector('.focus-name span').textContent=nameOf(id)+' · '+plate(id).title
+   study.querySelector('.focus-name span').textContent=nameOf(id)
    root.style.cursor='grab'
  }
  function release(){
@@ -178,27 +164,8 @@ export function gallery(renderer,d,caisson){
    if(focus&&!closing)select(1+(focus.id-1+direction+16)%16)
  }
  function adjust(scale){
-   if(tags.active)tags.clear()
    desired=clamp(desired*scale,1,4.8)
    if(desired===1)panX=panY=0
- }
- get('compare').onclick=async()=>{
-   if(!focus)return
-   d.sound.play('leaf')
-   const key=++request
-   const id=focus.id
-   if(source){resetDetail(false);return}
-   get('compare').textContent='载入中…'
-   try{
-     await scroll.original(id)
-     if(request!==key)return
-     tags.clear()
-     source=true
-     get('compare').textContent='查看修复图'
-     study.querySelector('small').textContent='原始图版'
-   }catch{
-     if(key===request)get('compare').textContent='重试原图'
-   }
  }
  get('release').onclick=release
  get('less').onclick=()=>adjust(1/1.45)
@@ -224,7 +191,7 @@ export function gallery(renderer,d,caisson){
      travel(d.dolly>=gaze-.01?endWalk:d.dolly<6.27?6.32:gaze)
      return
    }
-   select(hover??(touchYaw<-.15?16-lastIndex:lastIndex+1))
+   select(hover??(touchYaw>.15?lastIndex+9:lastIndex+1))
  }
  function key(e){
    if(finale?.active)return finale.key(e)
@@ -234,7 +201,7 @@ export function gallery(renderer,d,caisson){
      return !['Tab','Enter',' '].includes(e.key)
    }
    if(focus){
-     if(e.key==='Escape'){if(tags.active)tags.reset();else release()}
+     if(e.key==='Escape')release()
      if(e.key==='ArrowLeft')cycle(-1)
      if(e.key==='ArrowRight')cycle(1)
      if(e.key==='+'||e.key==='ArrowUp')adjust(1.35)
@@ -243,10 +210,14 @@ export function gallery(renderer,d,caisson){
    }
    if(d.dolly>threshold){
      if(e.key==='Escape'){travel(4.48);return true}
+     if(d.dolly>5.95&&d.dolly<6.74&&['ArrowLeft','ArrowRight'].includes(e.key)){
+       panAim=clamp(panAim+(e.key==='ArrowLeft'?1:-1)*.38,-1.018,1.018)
+       return true
+     }
      return false
    }
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-     select(e.key==='ArrowLeft'?lastIndex+1:16-lastIndex)
+     select(e.key==='ArrowLeft'?lastIndex+9:lastIndex+1)
      return true
    }
    return false
@@ -260,7 +231,8 @@ export function gallery(renderer,d,caisson){
    return true
  }
  root.addEventListener('pointerdown',e=>{
-   if(!shown||d.dolly>threshold||e.target.closest('button,.catalog'))return
+   if(!shown||finale?.active||e.target.closest('button,.catalog'))return
+   if(d.dolly>threshold&&(d.dolly<5.95||d.dolly>6.74))return
    drag={x:e.clientX,y:e.clientY,dx:0,dy:0}
  })
  addEventListener('pointermove',e=>{
@@ -274,7 +246,8 @@ export function gallery(renderer,d,caisson){
        panY=clamp(panY,-height*.5*(1-1/zoom),height*.5*(1-1/zoom))
        root.style.cursor='grabbing'
      }else if(Math.abs(dx)>Math.abs(dy)){
-       touchYaw=clamp(touchYaw+dx/innerWidth*1.6,-1,1)
+       if(d.dolly>threshold)panAim=clamp(panAim+dx/innerWidth*2.5,-1.018,1.018)
+       else touchYaw=clamp(touchYaw+dx/innerWidth*1.6,-1,1)
      }
      drag.x=e.clientX;drag.y=e.clientY;drag.dx+=Math.abs(dx);drag.dy+=Math.abs(dy)
    }
@@ -290,10 +263,9 @@ export function gallery(renderer,d,caisson){
    drag=null
    if(focus){
      root.style.cursor='grab'
-     if(tap && k>.94 && (tags.active||desired===1)){
+     if(tap && k>.94 && desired===1){
        d.sound.play('return')
-       if(tags.active)tags.reset()
-       else release()
+       release()
      }
    }else if(tap){
      const id=hit(e.clientX,e.clientY)
@@ -329,7 +301,7 @@ export function gallery(renderer,d,caisson){
      get('indexOpen').hidden=stage>1
      get('toHall').innerHTML=back+(stage>1?'返回长廊':'回到阁内')
      get('nearest').innerHTML=[icon('eye')+'观画','步入圆厅','步入圆厅','抬头仰望','展开画卷'][stage]+(stage?next:'')
-     route.querySelector('.gallery-instruction').innerHTML=['<i></i>','十六罗汉 · 卷终','继续前行','继续上望',''][stage]
+     route.querySelector('.gallery-instruction').innerHTML=['<i></i>','十六罗汉 · 卷终','继续前行','左右拖动环顾',''][stage]
    }
    if(stage>1)touchYaw=0
    if(focus){
@@ -343,14 +315,15 @@ export function gallery(renderer,d,caisson){
    camera.aspect=aspect
    camera.fov=aspect<1?78:61
    camera.position.set(0,1.92+.14*(1-T.math.smoothstep(p,0,.16)),z)
-   let yaw=-d.yaw*.14+touchYaw*(1-T.math.smoothstep(d.dolly,4.5,threshold))
-   let pitch=.042-d.pitch*.055
+   const align=T.math.smoothstep(d.dolly,4.12,4.82)
+   let yaw=(-d.yaw*.14+touchYaw)*(1-align)
+   let pitch=.042-d.pitch*.055*(1-align)+align*.051
    if(focus){
      const {side,z}=focus
      const distance=4.45
      zoom=T.math.damp(zoom,desired,8,dt)
      const u=focus.uniforms
-     const img=(source?u.original:u.selfMap).value.image
+     const img=u.art.value.image
      const width=img?height*img.width/img.height:bay
      const framed=Math.max(height/.795,width/(.90*aspect))
      const fov=2*Math.atan(framed/(2*distance*zoom))*180/Math.PI
@@ -370,19 +343,26 @@ export function gallery(renderer,d,caisson){
    // Fit each actual image without stretching its proportions on inspection.
    if(focus){
      const u=focus.uniforms
-     const img=(source?u.original:u.selfMap).value.image
+     const img=u.art.value.image
      if(img)camera.aspect/=T.math.lerp(1,(img.width/img.height)*height/bay,mix)
    }
    openDoors(T.math.smoothstep(d.dolly,4.85,5.56),d.dolly)
+   if(d.dolly<5.95||d.dolly>6.74)panAim=0
+   d.panRoom=T.math.damp(d.panRoom,panAim,9,dt)
    hall(Math.min(gaze,d.dolly),camera,d,!!focus)
+   // Keep the octagon framed until the three rotating registers have aligned.
+   if(aspect<.8&&!focus){
+     const hold=align*(1-T.math.smoothstep(d.dolly,5.2,5.69))
+     const fit=2*Math.atan(2.18/(Math.max(3.65,camera.position.z+23.43)*aspect))*180/Math.PI
+     camera.fov+=Math.max(0,Math.min(108,fit)-camera.fov)*hold
+   }
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
-   if(focus)tags.update(camera,k>.993&&!closing&&transition>.993,source,zoom)
    setHover(mouse&&!drag?hit(...mouse):null)
-   scroll.tick(z,hover,focus?.id,mix,source,dt,d)
+   scroll.tick(z,hover,focus?.id,mix,dt)
    air(p,mix,aspect)
    words(p,mix,aspect,camera)
-   route.querySelector('.gallery-instruction').style.opacity=(p>.094&&p<.947)||stage>=2?'0':'1'
+   route.querySelector('.gallery-instruction').style.opacity=stage===3&&d.dolly<6.68&&Math.abs(d.panRoom)<.09?'1':(p>.094&&p<.947)||stage>=2?'0':'1'
    reflect(camera,now)
    renderer.render(scene,camera)
  }

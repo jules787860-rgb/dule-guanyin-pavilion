@@ -1,3 +1,4 @@
+import {model as loadModel} from './resources.js'
 import {endWalk} from './gallery/gallery.js'
 import {historyFilm} from './history-film.js'
 import {math} from './entrance-core.js'
@@ -12,7 +13,7 @@ const shots=[
 const smooth=math.smoothstep
 const duration=9.4
 const years=shots.map(s=>s[0])
-export function chronicle(renderer,model,edges,d){
+export function chronicle(renderer,model,d){
   const root=document.getElementById('muiPre')
   const node=document.createElement('section')
   node.id='chronicle'
@@ -44,6 +45,21 @@ export function chronicle(renderer,model,edges,d){
     pause.classList.toggle('paused',!play)
     pause.setAttribute('aria-label',play?'暂停':'继续')
   }
+  // Mobile keeps its small exterior. Only the film needs the full SKP.
+  const phone=window.exhibitBoot.phone
+  let detailed,loading=false,prepared=!phone,generation=0
+  const prepare=()=>{
+    if(!phone||loading||prepared||detailed)return
+    loading=true
+    const id=generation
+    loadModel('history').then(full=>{
+      if(id===generation)detailed=full
+    }).catch(err=>{
+      if(id!==generation)return
+      console.warn('完整阁体下载失败，切换南立面图',err)
+      detailed=false
+    }).finally(()=>{if(id===generation)loading=false})
+  }
   function reset(){
     active=false
     armed=true
@@ -51,6 +67,7 @@ export function chronicle(renderer,model,edges,d){
     root.classList.remove('history-on')
     if(document.body.dataset.view==='history')document.body.dataset.view='entrance'
     film?.release()
+    generation++;prepared=!phone;detailed=null;loading=false
   }
   function finish(to=1){
     if(exit)return
@@ -69,7 +86,8 @@ export function chronicle(renderer,model,edges,d){
     document.body.dataset.view='history'
     node.style.setProperty('--show',0)
     veil.style.opacity=0
-    film??=historyFilm(renderer,model,edges)
+    film??=historyFilm(renderer,phone?null:model)
+    if(detailed!==false)prepare()
   }
   function jump(i){
     if(i>=shots.length)return finish()
@@ -125,6 +143,7 @@ export function chronicle(renderer,model,edges,d){
   function render(now,dt){
     if(!active){
       if(d.dolly<.9)armed=true
+      if(armed&&!d.direct&&d.dolly>.02&&d.dolly<1&&detailed!==false)prepare()
       if(d.direct||d.target>=endWalk)armed=false
       if(!armed||d.dolly<1)return false
       start()
@@ -151,6 +170,24 @@ export function chronicle(renderer,model,edges,d){
     if(elapsed<fade)return true
     root.classList.add('history-on')
     node.style.setProperty('--show',smooth(elapsed,fade,fade*2))
+    if(!prepared&&Math.min(t,target)<1.3){
+      if(detailed){
+        film.attach(detailed)
+        detailed=null
+        prepared=true
+        lastTime=-1
+      }else if(detailed===false){
+        // A failed download must not block the rest of the exhibition.
+        prepared=true
+        // The film uses its survey view when there is no full geometry.
+      }else{
+        film.draw(2.6)
+        if(copy.textContent!=='正在载入观音阁')copy.textContent='正在载入观音阁'
+        year.textContent=''
+        shot=-1
+        return true
+      }
+    }
     if(playing)target=Math.min(shots.length,target+delta/duration)
     t+=(target-t)*(1-Math.exp(-dt*9))
     if(Math.abs(t-target)<.001)t=target

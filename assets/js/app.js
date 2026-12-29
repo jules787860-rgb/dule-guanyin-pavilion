@@ -58,8 +58,8 @@ function outlineGroups(buffer) {
   }
   // The upper hip is made of tiny tile edges. Keep one continuous profile per
   // side using the outer ridge points of this model instead of drawing each tile.
-  const hip=[[7.50,23.15,.26],[8.07,22.38,.26],[8.29,21.16,.38],[7.92,20.75,1.72],
-    [7.92,19.71,3.42],[8.33,18.88,5.24],[9.56,18.39,6.41],[11.48,18.04,8.23],[13.74,17.42,10.60]]
+  const hip=[[7.62,23.37,.26],[8.22,22.68,.26],[8.45,21.34,.38],[7.92,20.75,1.72],
+    [7.92,19.71,3.42],[8.33,18.88,5.24],[9.56,18.39,6.41],[11.48,18.04,8.23],[13.20,17.42,10.60]]
   for(const sign of [-1,1]){
     for(let j=1;j<hip.length;j++){
       const [x,y,z]=hip[j-1], [u,v,w]=hip[j]
@@ -114,6 +114,7 @@ function pavilion(model,scene) {
     group.traverse(mesh=>{
       if(!mesh.isMesh) return
       const mat=mesh.material=mesh.material.clone()
+      mesh.userData.restY=mesh.position.y
       const opacity=mat.opacity
       const glass=opacity<.5
       if (glass) mat.depthWrite=false
@@ -276,12 +277,9 @@ async function oi(container){
   let continueEntrance=true
   let lastP=-1,lastWalk=-1,prev=0,slow=0,lastPose='',lastDust=0,lastLeaves=0
   d.gallery=gallery(renderer,d,model.getObjectByName('Caisson'))
-  d.history=chronicle(renderer,model,outline,d)
+  d.history=chronicle(renderer,model,d)
   const home=document.getElementById('muiPre')
   d.farewell=farewell(d,home,scene)
-  // The scanned leaves leave a 13.5 cm strip open when closed. Fit them
-  // to the jambs for the close-up and restore the entrance scale on exit.
-  const doors=['DoorLeft','DoorRight'].map(name=>model.getObjectByName(name))
   let returning=false,dawnAir
   d.ready=true
   canvas.classList.add('is-ready')
@@ -311,7 +309,6 @@ async function oi(container){
       light.intensity=65+door*56;renderer.toneMappingExposure=1.09
       const walk=.6*door
       if(dirty||lastPose!=='leaving'||lastWalk!==walk){
-        for(const panel of doors)panel.scale.set(1.072,1,1.072)
         assemble(1,walk);trace(1);ground(1)
         renderer.shadowMap.needsUpdate=true
       }
@@ -327,7 +324,6 @@ async function oi(container){
     if(returning){
       // Restore V11 before another scene uses this renderer.
       returning=false
-      for(const panel of doors)panel.scale.set(1,1,1)
       thresholdGlow.visible=false
       dawnAir(now,0,0,true)
       light.intensity=65;renderer.toneMappingExposure=1.09
