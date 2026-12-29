@@ -51,7 +51,7 @@ export function reflection(scene,renderer) {
      shine+=smoothstep(.34,.83,r.r)*.26;
      vec3 c=vec3(.142,.142,.135)*(.22+.48*body+.28*dull+.056*seed);
      c+=vec3(1.,.58,.23)*.043*exp(-.84*pow(abs(mod(q.y+3.93,5.24)-2.62),2.))*smoothstep(.4,2.4,abs(q.x))*(1.-hall);
-     c=mix(c,r*vec3(1.,.94,.86),shine+.135*hall);
+     c=mix(c,r*vec3(1.,.94,.86),shine*(1.-.47*hall));
      c*=1.-.34*seam+.23*bevel;
      c*=1.-.62*wall;
      c*=1.-hall*.72*(1.-smoothstep(4.2,5.4,radius));

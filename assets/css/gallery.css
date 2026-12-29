@@ -94,3 +94,16 @@
  #gallery #detailNote{bottom:calc(4vh + 48px);padding-block:7px}
  #gallery .hint-zoom{bottom:calc(4vh + 48px)}
 }
+#gallery .gallery-cursor.round-name{border:0;border-radius:0;width:max-content;height:auto;padding:7px 13px 8px;transform-origin:left;letter-spacing:.16em;background:linear-gradient(90deg,transparent,#21150edf 16%,#21150edf 84%,transparent);backdrop-filter:none;translate:-8% 30px;color:#ffe6af}
+#gallery .round-view .focus-name{color:#f5e6cd;font-weight:400}
+#gallery .round-view .focus-name small{font-weight:400}
+#gallery #route[data-stage="3"] .gallery-instruction{left:50%;right:auto;transform:translateX(-50%);position:absolute}
+@media(max-width:850px){
+ #gallery #route[data-stage="3"] .gallery-instruction{bottom:calc(max(2vh,env(safe-area-inset-bottom)) + 52px)}
+}
+
+#gallery #route[data-stage="4"] #indexOpen{margin-right:clamp(0px,calc(25vw - 90px),18px)}
+@media(pointer:coarse) and (min-height:600px){
+ #gallery .round-view .hint-zoom{display:block!important;left:0;right:0;text-align:center;bottom:calc(4vh + 48px);font-size:0}
+ #gallery .round-view .hint-zoom:before{content:"双指缩放　·　拖动细看";font-size:12px}
+}

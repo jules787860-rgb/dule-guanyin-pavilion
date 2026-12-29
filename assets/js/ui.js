@@ -76,7 +76,9 @@ export function entranceUI() {
       d.guided=false
       d.target=d.dolly
     }
-    d.target = Math.min(endWalk,Math.max(0,d.target+by))
+    const next=Math.min(endWalk,Math.max(0,d.target+by))
+    // Catch a long swipe at the viewing position. A fresh wheel gesture can continue.
+    d.target=by>0&&by<1&&d.dolly<6.13&&next>6.32?6.32:next
   }
   function enter() {
     if (!d.ready || d.gallery.locked) return
@@ -99,7 +101,7 @@ export function entranceUI() {
     if (d.gallery?.catalog || e.touches.length !== 1) return
     e.preventDefault()
     const {clientX:x,clientY:y}=e.touches[0]
-    const turn=d.dolly>=5.95&&d.dolly<=6.74&&Math.abs(x-startX)>Math.abs(y-startY)
+    const turn=d.gallery?.orbiting
     startX=x
     if(turn){startY=y;return}
     if (Math.abs(y-startY) < 2) return

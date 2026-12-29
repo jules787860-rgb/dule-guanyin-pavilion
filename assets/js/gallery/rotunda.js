@@ -6,13 +6,15 @@ import {Z as Geometry,W as Attribute,qa as Points} from '../module-core-2.js'
 import {figure} from './figure.js'
 import {ornament,texture} from './timber.js'
 
+import {center} from './circuit.js'
+import {sky,cast} from './firmament.js'
 export const threshold=4.9, endWalk=8.25
-const center=-42.6
 const tau=Math.PI*2
 const smooth=T.math.smoothstep
 
 // Layered galleries of vermilion columns, bronze mouldings and pierced windows.
-function chamber(room,clock){
+function chamber(room,uniforms){
+ const {clock}=uniforms
  const groups=new Map(),fires=[]
  function add(id,g,x,y,z,angle=0){
    g.rotateY(angle);g.translate(x,y,z)
@@ -24,19 +26,27 @@ function chamber(room,clock){
  for(let i=0;i<24;i++){
    const t=tau*(i+.5)/24,s=Math.sin(t),c=Math.cos(t)
    const panel=(id,r,y,w,h,d)=>add(id,new Box(w,h,d),r*s,y,r*c,t)
-   if(c<.93){
+   if(c<.98){
      panel('dark',19.2,11,5.2,22,.25)
-     for(let j=0;j<3;j++){
+     for(const j of [0,2]){
        const y=3.2+6.45*j
-       panel('window',19.,y,4.6,5.8,.12)
+       panel('window',19.,y,4.76,5.81,.12)
+       if(j===2)continue
        for(const dy of [-2.1,1.85])panel('bronze',18.88,y+dy,4.64,.074,.24)
        panel('red',18.88,y,.1,5.84,.19)
      }
    }
-   if(c<.8){
+   if(c>.98){
+     // Back the two jambs of the south entrance when looking towards the corridor.
+     add('dark',new Box(2.65,6.3,.28),Math.sign(s)*4.09,3.15,19.24)
+     add('red',new Box(.21,6.3,.34),Math.sign(s)*3.15,3.15,19.07)
+     panel('dark',19.2,14.05,5.23,16,.26)
+     panel('window',19.,16.1,4.76,5.81,.12)
+   }
+   if(c<.8&&i%2===0){
      for(let j=-2;j<=2;j++){
-       const a=t+j*.044,r=10.3+.22*Math.abs(j),xx=r*Math.sin(a),zz=r*Math.cos(a)
-       const h=.54+.31*(2-Math.abs(j))
+       const a=t+j*.044,r=6.25+.19*Math.abs(j),xx=r*Math.sin(a),zz=r*Math.cos(a)
+       const h=.3+.16*(2-Math.abs(j))
        column('bronze',xx,h*.5,zz,.051,h)
        column('gold',xx,h,zz,.139,.045)
        column('bronze',xx,.08,zz,.15,.16)
@@ -45,30 +55,38 @@ function chamber(room,clock){
      }
    }
    const x=15.3*s,z=15.3*c
-   column('red',x,10,z,.33,20)
-   for(const y of [.48,5.5,6.45,12,12.95,18.5,19.5]){
+   column('red',x,10,z,.26,20)
+   add('arm',cast('arms',[.69,.58,-.61]),x,5.34,z,t)
+   add('arm',cast('arms',[.69,.56,-.6]),x,11.86,z,t)
+   const mid=t+tau/48
+   add('rail',cast('rail',[.854,.82,-1]),15.28*Math.sin(mid),6.98,15.28*Math.cos(mid),mid)
+   add('rail',cast('rail',[.854,.82,-1]),15.28*Math.sin(mid),13.47,15.28*Math.cos(mid),mid)
+   for(const y of [.3,5.31,11.8,18.5]){
      column('bronze',x,y,z,.43,.19)
      column('gold',x,y+.12,z,.44,.045)
    }
    for(const y of [5.85,12.35,18.85]){
-     panel('bronze',15.28,y-.37,.91,.16,.93)
-     panel('red',15.28,y-.21,1.3,.19,1.15)
-     panel('teal',15.2,y,1.7,.4,1.6)
-     for(const sign of [-1,1]){
-       const a=t+sign*.054
-       add('red',new Box(.32,.16,1.88),15.15*Math.sin(a),y+.23,15.15*Math.cos(a),a)
-       add('gold',new Box(.33,.056,1.94),15.15*Math.sin(a),y+.14,15.15*Math.cos(a),a)
+     if(y>18){
+       panel('bronze',15.28,y-.37,.91,.16,.93)
+       panel('red',15.28,y-.21,1.3,.19,1.15)
+       panel('teal',15.2,y,1.7,.4,1.6)
+       for(const sign of [-1,1]){
+         const a=t+sign*.054
+         add('red',new Box(.32,.16,1.88),15.15*Math.sin(a),y+.23,15.15*Math.cos(a),a)
+         add('gold',new Box(.33,.056,1.94),15.15*Math.sin(a),y+.14,15.15*Math.cos(a),a)
+       }
+       panel('red',15.2,y+.27,2.4,.2,2.1)
+       panel('bronze',15.2,y+.43,3.2,.13,2.5)
+       panel('gold',15.2,y+.51,3.24,.03,2.54)
      }
-     panel('red',15.2,y+.27,2.4,.2,2.1)
-     panel('bronze',15.2,y+.43,3.2,.13,2.5)
-     panel('gold',15.2,y+.51,3.24,.03,2.54)
      const arc=t+tau/48
      for(const [key,h,dy] of [['red',.52,.84],['gold',.06,.54],['teal',.22,1.19]]){
        add(key,new Box(4.22,h,1.4),15.6*Math.sin(arc),y+dy,15.6*Math.cos(arc),arc)
      }
      add('vine',new Box(3.8,.465,.09),14.86*Math.sin(arc),y+.843,14.86*Math.cos(arc),arc)
-     // Hanging silk lights along each inner balcony
-     const lx=s*14.2,lz=c*14.2
+     // Keep the face of each mural clear. Only alternate lower posts carry lamps.
+     if(y>6||i%2)continue
+     const lx=s*14.78,lz=c*14.78
      column('bronze',lx,y-.52,lz,.028,1.04)
      column('lamp',lx,y-1.45,lz,.19,.92)
      for(const dy of [-.33,.33])column('bronze',lx,y-1.45+dy,lz,.198,.028)
@@ -89,19 +107,20 @@ function chamber(room,clock){
    }
    add('gold',new Cylinder(r+.02,r+.02,.055,48,1,true),0,19.9+i,0)
  }
- for(const [id,r,y,h] of [['dark',4.42,.14,.28],['gold',4.44,.29,.04],['red',3.95,.42,.22],['gold',3.96,.54,.04],['bronze',3.46,.69,.29],['gold',3.47,.85,.04]])ring(id,r,y,h)
+ for(const [id,r,y,h] of [['dark',4.42,.14,.28],['gold',4.44,.29,.04],['red',3.95,.42,.22],['gold',3.96,.54,.04],['bronze',3.46,.69,.29],['altar',3.47,.85,.04]])ring(id,r,y,h)
  for(let i=0;i<40;i++){
    const a=i*tau/40
    add('bronze',new Cylinder(.18,.31,.47,8),Math.sin(a)*3.46,.61,Math.cos(a)*3.46,a)
  }
  const wood=texture('assets/murals/timber.jpg')
  wood.wrapS=wood.wrapT=T.Repeat
- const colors={vine:[1,1,1],dark:[.035,.045,.05],red:[.33,.099,.051],bronze:[.52,.28,.09],teal:[.044,.19,.18],gold:[.87,.59,.237],window:[.23,.18,.103],lamp:[1,.75,.29]}
+ sky(room,uniforms,wood)
+ const colors={altar:[.27,.12,.047],arm:[.33,.147,.064],rail:[.36,.146,.063],vine:[1,1,1],dark:[.035,.045,.05],red:[.235,.084,.047],bronze:[.52,.28,.09],teal:[.044,.19,.18],gold:[.87,.59,.237],window:[.23,.18,.103],lamp:[1,.75,.29]}
  for(const [id,batch] of groups){
-   const mat=new T.Shader({side:T.twoSides,uniforms:{wood:{value:wood},scrollwork:{value:ornament('scrollwork')},tone:{value:new T.Vec3(...colors[id])},clock},
+   const mat=new T.Shader({side:T.twoSides,uniforms:{...uniforms,wood:{value:wood},scrollwork:{value:ornament('scrollwork')},rosette:{value:ornament('lotus')},tone:{value:new T.Vec3(...colors[id])},clock},
     vertexShader:`varying vec3 p,n; varying vec2 st;
     void main(){p=position;n=normal;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform vec3 tone; uniform sampler2D wood,scrollwork;uniform float clock;
+    fragmentShader:`uniform vec3 tone; uniform sampler2D wood,scrollwork,rosette;uniform float clock,formation,inspect;
     varying vec3 p,n; varying vec2 st;
     void main(){
      vec2 uv=vec2(p.x+p.z,p.y)*.4;
@@ -118,14 +137,18 @@ function chamber(room,clock){
        c=vines*(.37+.19*base);
      `:''}
      ${id==='window'?`
-       vec2 grid=abs(fract(st*vec2(9.,12.))-.5);
+       vec2 grid=abs(fract(st*(p.y>12.?vec2(5.,3.):vec2(9.,12.)))-.5);
        float width=max(grid.x,grid.y);
        float border=smoothstep(.435,.48,width);
        float fret=1.-smoothstep(.019,.063,abs(grid.x+grid.y-.5));
-       float cold=.28+.72*smoothstep(1.8,20.,p.y);
+       float cold=.38+.96*smoothstep(1.8,20.,p.y);
        float light=smoothstep(.0,.5,min(st.x,1.-st.x))*.24+.74;
-       vec3 paper=vec3(.042,.182,.197)*cold+vec3(.175,.085,.024)*lightPool;
+       vec3 paper=vec3(.063,.182,.218)*cold+vec3(.175,.085,.024)*lightPool;
        c=mix(paper*light,vec3(.044,.042,.034),max(border,.75*fret));
+     `:''}
+     ${id==='arm'||id==='rail'?`
+       c*=1.38+.35*abs(n.z);
+       c+=vec3(.175,.092,.038)*max(n.y,0.);
      `:''}
      if(radius>7.&&p.y>19.89){
        c*=.61+.12*cos((p.y-20.1)*6.283);
@@ -137,19 +160,34 @@ function chamber(room,clock){
      }
      ${id==='lamp'?`c=vec3(.91,.416,.124)+vec3(.33,.393,.34)*sin(st.y*3.14);c*=.97+.03*sin(clock*2.+p.x);c*=1.-.095*step(.89,fract(st.y*8.));`:''}
      ${id==='gold'?`c+=tone*.245;`:''}
-     c=mix(c,vec3(.042,.067,.073),.55*smoothstep(4.,19.,radius));
+     ${id==='altar'?`
+       vec4 flower=texture2D(rosette,p.xz/6.96+.5);
+       c=mix(vec3(.106,.066,.042)+.12*base,flower.rgb*.9,flower.a);
+       c+=vec3(.47,.24,.065)*(.39+.58*formation)*exp(-radius*radius*.48);
+       c+=vec3(.65,.38,.13)*exp(-abs(radius-3.405)*25.);
+     `:''}
+     c=mix(c,vec3(.042,.067,.073),.34*smoothstep(4.,19.,radius));
+     c*=1.-.36*smoothstep(7.,13.,p.y)+.13*smoothstep(17.,23.,p.y);
+     c*=1.-.31*formation*smoothstep(6.,14.,radius)-.16*inspect;
+     ${id==='lamp'?`c*=.84-.65*inspect;`:''}
      gl_FragColor=vec4(c,1.);
     }`})
    room.add(new T.Mesh(merge(batch),mat))
    for(const g of batch)g.dispose()
  }
  const ceiling=new T.Mesh(new T.Plane(18,18),new T.Shader({
-   uniforms:{map:{value:ornament('lotus')}},
+   uniforms:{...uniforms,map:{value:ornament('lotus')},well:{value:ornament('well')}},
    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 v;uniform sampler2D map;
+   fragmentShader:`varying vec2 v;uniform sampler2D map,well;uniform float formation;
      void main(){
        vec4 paint=texture2D(map,v);
-       vec3 c=mix(vec3(.09,.155,.15),paint.rgb,paint.a)*.22;
+       vec2 q=v-.5;
+       float r=length(q);
+       vec4 frame=texture2D(well,v);
+       vec3 c=mix(vec3(.09,.155,.15),frame.rgb,frame.a);
+       c=mix(c,paint.rgb,paint.a*(1.-smoothstep(.29,.44,r)));
+       c*=.34+.28*formation;
+       c+=vec3(1.,.735,.35)*(.18+.26*formation)*exp(-r*r*57.);
        gl_FragColor=vec4(c,1.);
      }`
  }))
@@ -158,9 +196,9 @@ function chamber(room,clock){
  const lights=new Geometry()
  lights.setAttribute('position',new Attribute(new Float32Array(fires),3))
  const flames=new Points(lights,new T.Shader({
-   uniforms:{clock},transparent:true,blending:T.additive,depthWrite:false,
+   uniforms,transparent:true,blending:T.additive,depthWrite:false,
    vertexShader:`
-     uniform float clock;
+     uniform float clock,inspect,formation;
      varying float power;
      void main(){
        vec4 mv=modelViewMatrix*vec4(position,1.);
@@ -168,7 +206,7 @@ function chamber(room,clock){
        mv.z+=.23*k;
        gl_Position=projectionMatrix*mv;
        gl_PointSize=clamp(2300.*k/max(1.,-mv.z),2.,286.);
-       power=.53+.075*sin(clock*4.6+position.x*21.)+.04*cos(clock*8.7+position.z);
+       power=(.34+.045*sin(clock*4.6+position.x*21.)+.04*cos(clock*8.7+position.z))*(1.-.89*inspect-.42*formation);
      }`,
    fragmentShader:`
      varying float power;
@@ -201,7 +239,7 @@ function backlight(room,uniforms){
       float fall=1.-smoothstep(17.,23.95,height);
       float veil=exp(-.12*p.x*p.x-.036*(height-13.)*(height-13.));
       float power=(curtain+light+.34*foot+.27*veil*formation)*fall;
-      gl_FragColor=vec4(1.,.537,.169,power*invitation);
+      gl_FragColor=vec4(1.,.537,.169,power*invitation*(.28+.72*formation));
     }`
  }))
  screen.position.set(0,12,-3.3)
@@ -243,51 +281,51 @@ function incense(room,uniforms){
  room.add(sparks)
 }
 
-export function rotunda(scene,clock,renderer,maps){
+export function rotunda(scene,clock,renderer,atlas,reduced){
  const room=new T.Group()
  room.position.z=center
  room.visible=false
  scene.add(room)
- const uniforms={clock,formation:{value:0},density:{value:10},invitation:{value:0}}
- chamber(room,clock)
- procession(room,maps,uniforms)
+ const uniforms={clock,flow:{value:0},inspect:{value:0},formation:{value:0},density:{value:10},invitation:{value:0}}
+ chamber(room,uniforms)
+ const murals=procession(room,atlas,uniforms,reduced)
  backlight(room,uniforms)
  incense(room,uniforms)
  let ready=false,loading=false,retryAt=0,attempts=0
- return (walk,camera,d,focus)=>{
+ function frame(walk,camera,d,focus,id,mix,hover,dt){
    if(walk>1.45&&!loading&&!ready&&attempts<3&&performance.now()>retryAt){
      attempts++
      loading=true
-     figure(room,uniforms).then(()=>{ready=true}).catch(err=>{
+     figure(room,uniforms).then(surface=>{murals.bind(surface);ready=true}).catch(err=>{
        console.warn('造像加载失败',err)
        retryAt=performance.now()+15000
        loading=false
      })
    }
    room.visible=walk>4.85&&!focus
-   uniforms.invitation.value=smooth(walk,4.86,5.18)
+   uniforms.invitation.value=smooth(walk,5.03,6.03)
    if(!room.visible||walk<=threshold){
      uniforms.formation.value=0
      return
    }
-   const u=Math.max(0,(walk-threshold)/(endWalk-threshold))
-   const tilt=smooth(u,.135,.411)
-   const lift=smooth(u,.72,1)
-   const framing=smooth(u,.4,.99)
+   const u=(walk-threshold)/(endWalk-threshold)
+   const lift=smooth(u,.72,1),tilt=smooth(walk,6.89,8.23)
    const mobile=camera.aspect<.85
-   // Continue the incoming dolly at the same speed, then ease to rest below the figure.
-   const distance=u<.5 ? 24.74-19.52*u-1.44*Math.sin(u*Math.PI) : 8.66+4.88*(2-2*u)**2
-   camera.position.z=center+distance
-   camera.position.y=1.92+.37*tilt+.78*lift
-   camera.position.x=-.04*lift+d.yaw*(.22-.17*lift)*tilt
-   const sight=2.77+4.33*tilt+2.67*smooth(u,.44,.88)+.78*lift
+   const approach=smooth(walk,5.27,6.13)
+   const distance=T.math.lerp(24.74-7.18*(walk-threshold),10.64,approach)-1.98*smooth(walk,6.76,8.25)
+   camera.position.set(-.04*lift,1.92+.37*approach+.78*lift,center+distance)
+   const sight=2.77+.46*approach+6.54*tilt+.78*lift
    const aim=Math.atan2(sight-camera.position.y,distance-2.11)
    camera.rotation.x=T.math.lerp(camera.rotation.x,aim,smooth(u,.04,.34))-d.pitch*.018*tilt
-   const view=smooth(u,.28,.41)*(1-smooth(u,.53,.78))
-   camera.rotation.y=camera.rotation.y*(1-smooth(u,0,.26))+d.panRoom*view*(mobile?1:.79)
-   camera.rotation.x*=1-.89*view*smooth(Math.abs(d.panRoom),0,.99)
-   camera.fov=T.math.lerp(camera.fov,mobile?74:46,framing)
-   uniforms.formation.value=ready?smooth(u,.0,.429):0
+   camera.rotation.y*=1-smooth(u,0,.26)
+   camera.fov=T.math.lerp(camera.fov,mobile?81:65,approach)
+   camera.fov=T.math.lerp(camera.fov,mobile?74:46,tilt)
+   uniforms.inspect.value=id?mix:0
+   uniforms.flow.value=ready?smooth(walk,6.65,8.07):0
+   uniforms.formation.value=ready?smooth(walk,6.95,8.13):0
    uniforms.density.value=renderer.domElement.height/85
+   murals.tick(id,mix,hover,dt,d)
  }
+ frame.sharpen=atlas.sharpen
+ return frame
 }

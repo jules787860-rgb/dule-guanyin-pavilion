@@ -5,6 +5,8 @@ import {waterWords} from './water.js'
 import {reflection} from './reflection.js'
 import {atmosphere,lanternLight} from './air.js'
 
+import {circuit,browsing,stop} from './circuit.js'
+import {stories} from './stories.js'
 import {ending,endWalk} from './ending.js'
 import {rotunda,threshold,endWalk as gaze} from './rotunda.js'
 export {endWalk}
@@ -60,8 +62,20 @@ export function gallery(renderer,d,caisson){
  let finale,hall,openDoors,scroll,reflect,air,words,shown=false,blend=0,focus=null,closing=false,k=0,hover=null
  let zoom=1,desired=1,panX=0,panY=0,touchYaw=0,drag
  let lastIndex=-1,prevDraw=0,mouse=null,lastPos=-1,oldAngle=0,transition=1
- let panAim=0
- d.panRoom=0
+ const orbit=circuit(), fingers=new Map()
+ let roomId=0,pinch=0
+ const inRoom=()=>browsing(d.dolly)
+ const title=id=>stories[id-1].title
+ function namePlate(id){
+   study.querySelector('.focus-name span').textContent=roomId?title(id):nameOf(id)
+   study.querySelector('.focus-name small').textContent=roomId?stories[id-1].wall+' · '+nameOf(id):'原始图版'
+   get('release').innerHTML=(roomId?'返回圆厅':'返回长廊')+close
+   study.classList.toggle('round-view',!!roomId)
+   for(const [button,word] of [['previous',roomId?'向左看':'上一铺'],['next',roomId?'向右看':'下一铺']]){
+     get(button).querySelector('.wide').textContent=word
+     get(button).setAttribute('aria-label',word)
+   }
+ }
  const quiet=get('contemplate')
  let wakeTimer
  function wake(){
@@ -90,7 +104,7 @@ export function gallery(renderer,d,caisson){
    openDoors=architecture(scene,clock,caisson)
    scroll=originals(scene,clock)
    const atlas=wallScroll(clock,reduced)
-   hall=rotunda(scene,clock,renderer,atlas.maps)
+   hall=rotunda(scene,clock,renderer,atlas,reduced)
    finale=ending(root,renderer,atlas,d,reduced,travel)
    air=atmosphere(scene,clock)
    words=waterWords(scene,clock,reduced,d.sound)
@@ -102,13 +116,15 @@ export function gallery(renderer,d,caisson){
    hover=id
    document.body.dataset.hovered=id??'none'
    cursor.hidden=!id
-   cursor.textContent=id?nameOf(id):''
+   cursor.classList.toggle('round-name',!!id&&inRoom())
+   cursor.textContent=id?(inRoom()?title(id):nameOf(id)):''
    canvas.style.cursor=id?'none':focus?'grab':'default'
    root.style.cursor=canvas.style.cursor
  }
  function hit(x,y){
-   if(!shown||focus||d.dolly>threshold||!catalogue.hidden)return null
+   if(!shown||focus||roomId||finale?.active||!catalogue.hidden)return null
    ray.set(x/innerWidth*2-1,1-2*y/innerHeight,.5).unproject(camera).sub(camera.position).normalize()
+   if(d.dolly>threshold)return inRoom()?orbit.hit(camera.position,ray):null
    if(Math.abs(ray.x)<.001)return null
    const side=Math.sign(ray.x)
    const distance=(halfWidth*side-camera.position.x)/ray.x
@@ -136,6 +152,16 @@ export function gallery(renderer,d,caisson){
    if(!shown||closing)return
    index(false)
    setHover(null)
+   if(inRoom()){
+     if(roomId)d.sound.play('leaf',id>roomId?1:-1)
+     else{k=0;d.target=d.dolly;d.guided=false}
+     orbit.select(id,!roomId)
+     roomId=id;hall.sharpen(id)
+     zoom=1;resetDetail();namePlate(id)
+     document.body.dataset.view='painting'
+     route.hidden=true;study.hidden=false;root.style.cursor='grab'
+     return
+   }
    if(focus){
      d.sound.play('leaf',id>focus.id?1:-1)
      oldPos.copy(camera.position);oldAngle=camera.rotation.y
@@ -150,17 +176,18 @@ export function gallery(renderer,d,caisson){
    document.body.dataset.view='painting'
    route.hidden=true
    study.hidden=false
-   study.querySelector('.focus-name span').textContent=nameOf(id)
+   namePlate(id)
    root.style.cursor='grab'
  }
  function release(){
-   if(!focus)return
+   if((!focus&&!roomId)||closing)return
    closing=true;study.hidden=true
    resetDetail()
    root.style.cursor=''
    document.body.dataset.view='route'
  }
  function cycle(direction){
+   if(roomId&&!closing&&k===1){select(orbit.adjacent(roomId,direction));return}
    if(focus&&!closing)select(1+(focus.id-1+direction+16)%16)
  }
  function adjust(scale){
@@ -172,7 +199,7 @@ export function gallery(renderer,d,caisson){
  get('more').onclick=()=>adjust(1.45)
  get('previous').onclick=()=>cycle(-1)
  get('next').onclick=()=>cycle(1)
- get('indexOpen').onclick=()=>index(true)
+ get('indexOpen').onclick=()=>d.dolly>threshold?travel(stop):index(true)
  get('indexClose').onclick=()=>index(false)
  function travel(to){
    d.guided=true
@@ -188,7 +215,7 @@ export function gallery(renderer,d,caisson){
  }
  get('nearest').onclick=()=>{
    if(d.dolly>threshold-.15){
-     travel(d.dolly>=gaze-.01?endWalk:d.dolly<6.27?6.32:gaze)
+     travel(d.dolly>=gaze-.01?endWalk:d.dolly<6.13?stop:gaze)
      return
    }
    select(hover??(touchYaw>.15?lastIndex+9:lastIndex+1))
@@ -200,7 +227,7 @@ export function gallery(renderer,d,caisson){
      if(e.key==='Escape')index(false)
      return !['Tab','Enter',' '].includes(e.key)
    }
-   if(focus){
+   if(roomId||focus){
      if(e.key==='Escape')release()
      if(e.key==='ArrowLeft')cycle(-1)
      if(e.key==='ArrowRight')cycle(1)
@@ -210,9 +237,15 @@ export function gallery(renderer,d,caisson){
    }
    if(d.dolly>threshold){
      if(e.key==='Escape'){travel(4.48);return true}
-     if(d.dolly>5.95&&d.dolly<6.74&&['ArrowLeft','ArrowRight'].includes(e.key)){
-       panAim=clamp(panAim+(e.key==='ArrowLeft'?1:-1)*.38,-1.018,1.018)
-       return true
+     if(inRoom()){
+       const look={ArrowLeft:[.32,0],ArrowRight:[-.32,0],ArrowUp:[0,.15],ArrowDown:[0,-.15]}
+       if(look[e.key]){orbit.look(...look[e.key]);d.target=d.dolly;return true}
+       if(e.key==='Enter' || e.key===' '){
+         const id=hit(innerWidth/2,innerHeight/2)
+         if(id)select(id)
+         else travel(gaze)
+         return true
+       }
      }
      return false
    }
@@ -226,42 +259,69 @@ export function gallery(renderer,d,caisson){
    if(finale?.active)return finale.wheel(px)
    if(!shown)return false
    if(!catalogue.hidden){catalogue.scrollTop+=px;return true}
-   if(!focus)return false
+   if(!focus&&!roomId)return false
    adjust(Math.exp(-px*.0016))
    return true
  }
  root.addEventListener('pointerdown',e=>{
    if(!shown||finale?.active||e.target.closest('button,.catalog'))return
-   if(d.dolly>threshold&&(d.dolly<5.95||d.dolly>6.74))return
-   drag={x:e.clientX,y:e.clientY,dx:0,dy:0}
+   if(d.dolly>threshold&&!inRoom())return
+   if(inRoom()){
+     d.target=d.dolly;d.guided=false
+     fingers.set(e.pointerId,[e.clientX,e.clientY])
+     if(fingers.size>1){drag=null;pinch=spread();return}
+   }
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}
  })
+ function spread(){
+   const [[x,y],[a,b]]=[...fingers.values()]
+   return Math.max(1,Math.hypot(x-a,y-b))
+ }
+ function lift(e){fingers.delete(e.pointerId);if(fingers.size<2)pinch=0}
  addEventListener('pointermove',e=>{
    if(!shown)return
+   if(fingers.has(e.pointerId)){
+     fingers.set(e.pointerId,[e.clientX,e.clientY])
+     if(fingers.size>1){
+       const next=spread()
+       if(roomId&&pinch)adjust(next/pinch)
+       pinch=next;return
+     }
+   }
+   if(drag&&drag.id!==e.pointerId)return
    if(drag){
      const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-     if(focus){
+     if(roomId){
+       const {span,x,y}=orbit.offset(camera.aspect,zoom)
+       panX=clamp(panX-dx*span/innerHeight,-x,x)
+       panY=clamp(panY+dy*span/innerHeight,-y,y)
+     }else if(inRoom()){
+       orbit.look(dx/innerWidth*3.45,dy/innerHeight*1.67)
+     }else if(focus){
        panX-=dx*height/(innerHeight*.8*zoom)
        panY+=dy*height/(innerHeight*.8*zoom)
        panX=clamp(panX,-bay*.5*(1-1/zoom),bay*.5*(1-1/zoom))
        panY=clamp(panY,-height*.5*(1-1/zoom),height*.5*(1-1/zoom))
        root.style.cursor='grabbing'
      }else if(Math.abs(dx)>Math.abs(dy)){
-       if(d.dolly>threshold)panAim=clamp(panAim+dx/innerWidth*2.5,-1.018,1.018)
-       else touchYaw=clamp(touchYaw+dx/innerWidth*1.6,-1,1)
+       touchYaw=clamp(touchYaw+dx/innerWidth*1.6,-1,1)
      }
      drag.x=e.clientX;drag.y=e.clientY;drag.dx+=Math.abs(dx);drag.dy+=Math.abs(dy)
    }
    if(e.pointerType==='touch')return
    mouse=e.target.closest('button,.catalog')?null:[e.clientX,e.clientY]
-   cursor.style.transform='translate('+(clamp(e.clientX,45,innerWidth-45)-36)+'px,'+(clamp(e.clientY,45,innerHeight-45)-36)+'px)'
+   const inset=inRoom()?72:45
+   cursor.style.transform='translate('+(clamp(e.clientX,inset,innerWidth-inset)-36)+'px,'+(clamp(e.clientY,45,innerHeight-inset)-36)+'px)'
  },{passive:true})
  document.addEventListener('pointerleave',()=>{mouse=null;setHover(null)})
- addEventListener('pointercancel',()=>{drag=null})
+ addEventListener('pointercancel',e=>{lift(e);drag=null})
+ addEventListener('blur',()=>{fingers.clear();pinch=0;drag=null})
  addEventListener('pointerup',e=>{
-   if(!drag)return
+   lift(e)
+   if(!drag||drag.id!==e.pointerId)return
    const tap=drag.dx+drag.dy<8
    drag=null
-   if(focus){
+   if(focus||roomId){
      root.style.cursor='grab'
      if(tap && k>.94 && desired===1){
        d.sound.play('return')
@@ -282,12 +342,12 @@ export function gallery(renderer,d,caisson){
    clock.value=reduced?0:now*.001
    const aspect=innerWidth/innerHeight
    const covered=finale.render(dt)
-   route.hidden=!!focus||finale.active
+   route.hidden=!!focus||!!roomId||finale.active
    if(finale.active&&hud.classList.contains('contemplating'))wake()
    if(covered)return
    const z=4.04-p*(length+.94)
    const idx=clamp(Math.floor((4.04-z)/bay),0,7)
-   const stage=d.dolly>=gaze-.01?4:d.dolly>=6.27?3:d.dolly>threshold?2:d.dolly>threshold-.15?1:0
+   const stage=d.dolly>=gaze-.01?4:d.dolly>6.65?5:d.dolly>=6.13?3:d.dolly>threshold?2:d.dolly>threshold-.15?1:0
    if(idx!==lastIndex||stage!==Number(route.dataset.stage)){
      lastIndex=idx
      route.dataset.stage=stage
@@ -298,20 +358,21 @@ export function gallery(renderer,d,caisson){
      quiet.hidden=stage<3
      if(stage<3)wake()
      route.querySelector('.track').hidden=stage>1
-     get('indexOpen').hidden=stage>1
+     get('indexOpen').hidden=stage>1&&stage!==4
+     get('indexOpen').innerHTML=stage===4?icon('eye')+'环观壁画':grid+'画目'
      get('toHall').innerHTML=back+(stage>1?'返回长廊':'回到阁内')
-     get('nearest').innerHTML=[icon('eye')+'观画','步入圆厅','步入圆厅','抬头仰望','展开画卷'][stage]+(stage?next:'')
-     route.querySelector('.gallery-instruction').innerHTML=['<i></i>','十六罗汉 · 卷终','继续前行','左右拖动环顾',''][stage]
+     get('nearest').innerHTML=[icon('eye')+'观画','步入圆厅','步入圆厅','凝聚观音','展开画卷','抬头仰望'][stage]+(stage?next:'')
+     route.querySelector('.gallery-instruction').innerHTML=['<i></i>','十六罗汉 · 卷终','继续前行','拖动环顾　·　点选壁画','',''][stage]
    }
    if(stage>1)touchYaw=0
-   if(focus){
+   if(focus||roomId){
      k=clamp(k+(closing?-1:1)*dt/(reduced ? .05 : closing ? 1.05 : 1.52))
      if(!k&&closing){
-       closing=false;focus=null;route.hidden=false
+       closing=false;focus=null;roomId=0;route.hidden=false
        zoom=1;transition=1
      }
    }
-   const mix=ease(k)
+   const mix=roomId?T.math.smoothstep(k,0,1):ease(k)
    camera.aspect=aspect
    camera.fov=aspect<1?78:61
    camera.position.set(0,1.92+.14*(1-T.math.smoothstep(p,0,.16)),z)
@@ -347,9 +408,11 @@ export function gallery(renderer,d,caisson){
      if(img)camera.aspect/=T.math.lerp(1,(img.width/img.height)*height/bay,mix)
    }
    openDoors(T.math.smoothstep(d.dolly,4.85,5.56),d.dolly)
-   if(d.dolly<5.95||d.dolly>6.74)panAim=0
-   d.panRoom=T.math.damp(d.panRoom,panAim,9,dt)
-   hall(Math.min(gaze,d.dolly),camera,d,!!focus)
+   hall(Math.min(gaze,d.dolly),camera,d,!!focus,roomId,mix,hover,dt)
+   if(d.dolly>threshold){
+     zoom=T.math.damp(zoom,desired,9,dt)
+     orbit.frame(camera,d.dolly,dt,roomId?mix:0,zoom,panX,panY,reduced)
+   }
    // Keep the octagon framed until the three rotating registers have aligned.
    if(aspect<.8&&!focus){
      const hold=align*(1-T.math.smoothstep(d.dolly,5.2,5.69))
@@ -359,10 +422,10 @@ export function gallery(renderer,d,caisson){
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
    setHover(mouse&&!drag?hit(...mouse):null)
-   scroll.tick(z,hover,focus?.id,mix,dt)
+   scroll.tick(z,d.dolly<=threshold?hover:null,focus?.id,focus?mix:0,dt)
    air(p,mix,aspect)
    words(p,mix,aspect,camera)
-   route.querySelector('.gallery-instruction').style.opacity=stage===3&&d.dolly<6.68&&Math.abs(d.panRoom)<.09?'1':(p>.094&&p<.947)||stage>=2?'0':'1'
+   route.querySelector('.gallery-instruction').style.opacity=stage===3&&!drag?'1':(p>.094&&p<.947)||stage>=2?'0':'1'
    reflect(camera,now)
    renderer.render(scene,camera)
  }
@@ -395,5 +458,5 @@ export function gallery(renderer,d,caisson){
    if(shown)draw(now,dt)
    return shown
  }
- return {key,wheel,render,get locked(){return !!focus||!catalogue.hidden||finale?.locked},get catalog(){return !catalogue.hidden}}
+ return {key,wheel,render,get orbiting(){return shown&&inRoom()},get locked(){return !!roomId||!!focus||!catalogue.hidden||finale?.locked},get catalog(){return !catalogue.hidden}}
 }

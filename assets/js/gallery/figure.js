@@ -139,7 +139,7 @@ export async function figure(room,uniforms){
       gl_Position=projectionMatrix*mv;
       float f=clamp(dot(normal,vec3(-.5,.7,.55)),0.,1.);
       intensity=(.17+.83*pulse)*mix(.52,.081+.225*f,settle)+sparkle*.49*pulse;
-      intensity*=smoothstep(.0,.12,formation)*mix(.56,1.,smoothstep(.02,.7,settle));
+      intensity*=smoothstep(.09,.34,formation)*mix(.09,1.,smoothstep(.02,.7,settle));
       gold=mix(vec3(1.,.42,.08),vec3(1.,.89,.56),s);
       gl_PointSize=clamp(density*(.86+h*1.85+sparkle*2.5)/max(3.,-mv.z),1.,5.8);
     }`,
@@ -155,4 +155,5 @@ export async function figure(room,uniforms){
  dust.frustumCulled=false
  dust.renderOrder=4
  room.add(dust)
+ return dust.geometry.attributes.position
 }
