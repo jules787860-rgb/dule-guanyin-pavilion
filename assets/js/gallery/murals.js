@@ -48,6 +48,15 @@ void main(){
  col*=1.-dim*.64;
  gl_FragColor=vec4(mix(mix(mist(col),col,focus),texture2D(original,st).rgb,compare),1.);
 }`
+// On direct hall entry there is no corridor walk to hide image latency.
+// Retain the decoded images until the shared wall/atlas textures take over.
+let arrivals
+export function primeRotunda(){
+ if(!['guanyin','hall','ending','scroll'].includes(new URLSearchParams(location.search).get('scene')))return
+ const loader=new T.TextureLoader()
+ arrivals=Array.from({length:16},(_,i)=>loader.loadAsync(muralURL(i+1,'thumb/')).catch(()=>null))
+ return Promise.all(arrivals)
+}
 export function wallScroll(clock,reduced){
  const loader=new T.TextureLoader()
  const layers=reliefs(reduced)
@@ -85,13 +94,16 @@ export function wallScroll(clock,reduced){
    return task
  }
  maps.forEach((map,i)=>{
-   loader.load(muralURL(i+1,'thumb/'),image=>{
+   function accept(image){
      previews[i]=image
      if(!sharp.has(i))install(i,image)
-   },undefined,()=>sharpen(i+1))
+   }
+   const fetchPreview=()=>loader.load(muralURL(i+1,'thumb/'),accept,undefined,()=>sharpen(i+1))
+   if(arrivals)arrivals[i].then(image=>image?accept(image):fetchPreview())
+   else fetchPreview()
  })
- // The atlas alone uses animated reconstructions and the original page comparator.
- // Its materials never get attached to the physical corridor.
+ arrivals=null
+ // The reconstruction maps are shared by the rotunda and the final atlas.
  const panels=[]
  for(let i=0;i<16;i++){
    const side=i<8?-1:1, id=i+1, index=i<8?i:15-i

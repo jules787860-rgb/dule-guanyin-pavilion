@@ -3,6 +3,7 @@
 import * as T from './entrance-core.js'
 import {model as loadModel,outlines,lite} from './resources.js'
 import {interiorLight} from './interior-light.js'
+import {primeRotunda} from './gallery/murals.js'
 import {gallery} from './gallery/gallery.js'
 import {entranceUI} from './ui.js'
 import {chronicle} from './history.js'
@@ -244,7 +245,10 @@ async function oi(container){
   thresholdGlow.position.set(-.014,3.04,7.135)
   scene.add(thresholdGlow)
   boot.phase('正在载入观音阁')
-  const [model,outline]=await Promise.all([loadModel('pavilion'),outlines(),d.sound.preload()])
+  const startup=Promise.all([loadModel('pavilion'),outlines(),d.sound.preload()])
+  const previews=primeRotunda()
+  const [model,outline]=await startup
+  if(previews)await Promise.race([previews,new Promise(done=>setTimeout(done,5000))])
   const trace=linework(outline,scene)
   const assemble=pavilion(model,scene)
   window.__houseScene=model
