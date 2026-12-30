@@ -1,4 +1,4 @@
-import {lite} from '../resources.js'
+import {lite,download} from '../resources.js'
 import {reliefs,movement} from './layers.js'
 import {plate} from './plates.js'
 import {L as Texture} from '../module-core-2.js'
@@ -54,7 +54,13 @@ let arrivals
 export function primeRotunda(){
  if(!['guanyin','hall','ending','scroll'].includes(new URLSearchParams(location.search).get('scene')))return
  const loader=new T.TextureLoader()
- arrivals=Array.from({length:16},(_,i)=>loader.loadAsync(muralURL(i+1,'thumb/')).catch(()=>null))
+ async function preview(id){
+   const bytes=await download(muralURL(id,'thumb/'),null)
+   const src=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+   try{return await loader.loadAsync(src)}
+   finally{URL.revokeObjectURL(src)}
+ }
+ arrivals=Array.from({length:16},(_,i)=>preview(i+1).catch(()=>null))
  return Promise.all(arrivals)
 }
 export function wallScroll(clock,reduced){

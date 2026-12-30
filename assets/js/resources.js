@@ -18,43 +18,64 @@ function report(key,bytes){
   boot.update(Math.min(loaded,total*.99),total)
 }
 
-// A transfer may be slow, but should not hang indefinitely without data.
+// A slow transfer has no deadline. Back off only after a failed request,
+// and let an online event wake pending retries as soon as connectivity returns.
+function waitForRetry(delay){
+  return new Promise(resolve=>{
+    const timer=setTimeout(resume,delay)
+    window.addEventListener('online',resume)
+    function resume(){
+      clearTimeout(timer)
+      window.removeEventListener('online',resume)
+      resolve()
+    }
+  })
+}
+
 export async function download(url,key=url){
-  const controller=new AbortController()
-  let timer
-  function arm(){
-    clearTimeout(timer)
-    timer=setTimeout(()=>controller.abort(),25000)
+  const path=url+(url.startsWith('assets/misc/pavilion')?'?v=24':'')
+  let delay=1000
+  for(;;){
+    try{
+      const response=await fetch(path)
+      if(response.ok){
+        const bytes=await readBytes(response,n=>{
+          if(key==='pavilion'){
+            const size=url.endsWith('.gz')&&!response.headers.get('content-encoding')?sizes['pavilion.glb.gz']:
+              url.endsWith('lite.glb')?sizes['pavilion-lite.glb']:sizes['pavilion.glb']
+            report(key,Math.floor(Math.min(n/size,1)*sizes[homeFile]))
+          }else if(key)report(key,n)
+        })
+        if(bytes.byteLength)return bytes
+      }else{
+        const status=response.status
+        if(status<500&&![408,425,429].includes(status))throw Error(url+' HTTP '+status)
+        await response.body?.cancel()
+      }
+    }catch(error){
+      if(!['TypeError','NetworkError','AbortError','TimeoutError'].includes(error.name))throw error
+    }
+    await waitForRetry(delay)
+    delay=Math.min(15000,delay*2)
   }
-  arm()
-  try{
-    const response=await fetch(url+(url.startsWith('assets/misc/pavilion')?'?v=24':''),{signal:controller.signal})
-    if(!response.ok)throw Error(url+' HTTP '+response.status)
-    const progress=n=>{
-      if(key==='pavilion'){
-        const size=url.endsWith('.gz')&&!response.headers.get('content-encoding')?sizes['pavilion.glb.gz']:
-          url.endsWith('lite.glb')?sizes['pavilion-lite.glb']:sizes['pavilion.glb']
-        report(key,Math.floor(Math.min(n/size,1)*sizes[homeFile]))
-      }else if(key)report(key,n)
-    }
-    if(!response.body?.getReader){
-      const data=await response.arrayBuffer()
-      progress(data.byteLength)
-      return data
-    }
-    const reader=response.body.getReader(),chunks=[]
-    let n=0
-    for(;;){
-      const {done,value}=await reader.read()
-      if(done)break
-      arm()
-      chunks.push(value)
-      n+=value.byteLength
-      progress(n)
-    }
-    if(!n)throw Error('Empty response '+url)
-    return await new Blob(chunks).arrayBuffer()
-  }finally{clearTimeout(timer)}
+}
+
+async function readBytes(response,progress){
+  if(!response.body?.getReader){
+    const data=await response.arrayBuffer()
+    progress(data.byteLength)
+    return data
+  }
+  const reader=response.body.getReader(),chunks=[]
+  let n=0
+  for(;;){
+    const {done,value}=await reader.read()
+    if(done)break
+    chunks.push(value)
+    n+=value.byteLength
+    progress(n)
+  }
+  return new Blob(chunks).arrayBuffer()
 }
 
 export function outlines(){

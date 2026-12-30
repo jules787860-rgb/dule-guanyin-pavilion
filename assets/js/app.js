@@ -245,10 +245,9 @@ async function oi(container){
   thresholdGlow.position.set(-.014,3.04,7.135)
   scene.add(thresholdGlow)
   boot.phase('正在载入观音阁')
-  const startup=Promise.all([loadModel('pavilion'),outlines(),d.sound.preload()])
-  const previews=primeRotunda()
-  const [model,outline]=await startup
-  if(previews)await Promise.race([previews,new Promise(done=>setTimeout(done,5000))])
+  const [model,outline]=await Promise.all([
+    loadModel('pavilion'),outlines(),d.sound.preload(),primeRotunda()
+  ])
   const trace=linework(outline,scene)
   const assemble=pavilion(model,scene)
   window.__houseScene=model
@@ -417,5 +416,5 @@ async function oi(container){
 }
 oi(document.getElementById('muiGarden')).catch(err=>{
   console.error(err)
-  boot.fail(err.name==='AbortError'?'网络长时间没有响应，请刷新页面':'观音阁载入失败，请检查网络后刷新页面')
+  boot.fail('观音阁载入失败，请检查网络后刷新页面')
 })
