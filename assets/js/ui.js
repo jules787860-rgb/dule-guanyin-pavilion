@@ -171,7 +171,10 @@ export function entranceUI() {
       if (d.dolly >= 1) auto = null
     } else {
       const delta=(d.target-d.dolly)*(1-Math.exp(-dt*6.4))
-      const limit=dt*(reduced?3:.47)
+      // Let the mural grains travel for longer, ramping in and out of the
+      // slower section without a speed change at either end of the room.
+      const gathering=smooth((d.dolly-6.62)/.3)*(1-smooth((d.dolly-7.9)/.31))
+      const limit=dt*(reduced?3:.47-.107*gathering)
       d.dolly += Math.max(-limit, Math.min(limit,delta))
       if (Math.abs(d.target-d.dolly) < .0003) {
         d.dolly = d.target

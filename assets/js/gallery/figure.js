@@ -1,6 +1,6 @@
-import {model as loadModel,lite} from '../resources.js'
+import {model as loadModel} from '../resources.js'
 import * as T from '../entrance-core.js'
-import {Z as Geometry,W as Attribute,qa as Points} from '../module-core-2.js'
+import {Z as Geometry,W as Attribute} from '../module-core-2.js'
 
 // Uniform samples on the triangulated surface, with extra density on the face.
 // Deterministic sampling keeps the same gold grains when walking backwards.
@@ -35,14 +35,22 @@ function sample(g,count){
  geo.setAttribute('normal',new Attribute(normal,3))
  return geo
 }
+// A common arrival front for the airborne grains and the gold under them.
+// The front follows the low hem first, then the folds, hands and crown.
+export const arrivalFront=`
+ float front(vec3 p){
+   float h=clamp(p.y/15.2912,0.,1.);
+   return .397+.388*h+.016*sin(2.4*p.y+1.35*p.x)+.012*cos(2.*p.z-1.44*p.x);
+ }`
 const shared=`
- uniform float clock,formation;
+ uniform float formation,flow;
+ ${arrivalFront}
  float seed(vec3 p){
    p=fract(p*vec3(.1031,.1030,.0973));
    p+=dot(p,p.yzx+33.33);
    return fract((p.x+p.y)*p.z);
  }
- float tide(vec3 p){return formation*1.58-.49*p.y/15.2912+.045*sin(p.x*4.+p.y*2.);}
+
 `
 // 1-1 section, A-sec2 / etqbx, outlines 67B and 67D–67F.
 // Horizontal profile midpoints move south by about 1.1 m from the skirt
@@ -53,7 +61,7 @@ export function inclination(y){
  const u=Math.min(1,Math.max(0,(y-11.7)/3.6))
  return .47*t*t*(3-2*t)+.105*u*u*(3-2*u)
 }
-export async function figure(room,uniforms){
+export async function figure(room,uniforms,count){
  const scene=await loadModel('guanyin')
  scene.updateMatrixWorld(true)
  let model
@@ -92,8 +100,8 @@ export async function figure(room,uniforms){
     varying float ao;
     void main(){
       float grain=seed(floor(p*245.));
-      float stage=tide(p);
-      if(stage<.38+grain*.52)discard;
+      float stage=flow-front(p);
+      if(stage<.025+.12*grain)discard;
       vec3 N=normalize(n),V=normalize(eye);
       if(!gl_FrontFacing)N=-N;
       vec3 L=normalize(vec3(-.58,.89,.62));
@@ -111,49 +119,12 @@ export async function figure(room,uniforms){
       c+=vec3(1.,.82,.44)*((.435-.165*head)*sheen*shade+.49*rim);
       float rear=max(0.,dot(N,normalize(vec3(-p.x,13.5-p.y,-3.8))));
       c+=vec3(1.,.561,.154)*(.52*rear+.085)*rim*smoothstep(.45,.95,formation);
-      c+=vec3(.78,.42,.13)*(.14+.86*grain)*(1.-smoothstep(.42,1.,stage));
+      c+=vec3(.78,.42,.13)*(.14+.86*grain)*(1.-smoothstep(.025,.155,stage));
       gl_FragColor=vec4(c,1.);
     }`
  }))
  body.position.y=.86
  room.add(body)
- const dust=new Points(sample(g,lite?48000:innerWidth<650?65000:125000),new T.Shader({
-   uniforms,transparent:true,depthWrite:false,blending:T.additive,
-   vertexShader:shared+`
-    varying vec3 gold;
-    varying float intensity;
-    uniform float density;
-    void main(){
-      float r=seed(position),s=seed(position.yzx+1.),h=seed(position.zxy+6.);
-      float t=clock*(.26+s*.15);
-      float settle=smoothstep(.0,.69,tide(position)-r*.26);
-      float drift=1.-settle;
-      float angle=6.283*s+t+drift*2.4;
-      float radius=drift*(2.+h*6.2);
-      vec3 p=position+vec3(radius*cos(angle),drift*(r*8.-4.),radius*sin(angle));
-      p.y=mix(max(.03,p.y),p.y,settle);
-      float pulse=.5+.5*sin(2.2*clock+290.*s);
-      float sparkle=smoothstep(.96,1.,r);
-      p+=normal*(.009+sparkle*(.04+.15*pulse));
-      vec4 mv=modelViewMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*mv;
-      float f=clamp(dot(normal,vec3(-.5,.7,.55)),0.,1.);
-      intensity=(.17+.83*pulse)*mix(.52,.081+.225*f,settle)+sparkle*.49*pulse;
-      intensity*=smoothstep(.09,.34,formation)*mix(.09,1.,smoothstep(.02,.7,settle));
-      gold=mix(vec3(1.,.42,.08),vec3(1.,.89,.56),s);
-      gl_PointSize=clamp(density*(.86+h*1.85+sparkle*2.5)/max(3.,-mv.z),1.,5.8);
-    }`,
-   fragmentShader:`
-    varying vec3 gold;
-    varying float intensity;
-    void main(){
-      float r=length(gl_PointCoord-.5);
-      gl_FragColor=vec4(gold,intensity*(1.-smoothstep(.03,.5,r)));
-    }`
- }))
- dust.position.copy(body.position)
- dust.frustumCulled=false
- dust.renderOrder=4
- room.add(dust)
- return dust.geometry.attributes.position
+ // Keep the same vertices from their wall of origin to their permanent resting place.
+ return sample(g,count)
 }

@@ -28,20 +28,15 @@ function chamber(room,uniforms){
    const panel=(id,r,y,w,h,d)=>add(id,new Box(w,h,d),r*s,y,r*c,t)
    if(c<.98){
      panel('dark',19.2,11,5.2,22,.25)
-     for(const j of [0,2]){
-       const y=3.2+6.45*j
-       panel('window',19.,y,4.76,5.81,.12)
-       if(j===2)continue
-       for(const dy of [-2.1,1.85])panel('bronze',18.88,y+dy,4.64,.074,.24)
-       panel('red',18.88,y,.1,5.84,.19)
-     }
+     panel('window',19.,3.2,4.76,5.81,.12)
+     for(const y of [1.1,5.05])panel('bronze',18.88,y,4.64,.074,.24)
+     panel('red',18.88,3.2,.1,5.84,.19)
    }
-   if(c>.98){
+   else{
      // Back the two jambs of the south entrance when looking towards the corridor.
      add('dark',new Box(2.65,6.3,.28),Math.sign(s)*4.09,3.15,19.24)
      add('red',new Box(.21,6.3,.34),Math.sign(s)*3.15,3.15,19.07)
      panel('dark',19.2,14.05,5.23,16,.26)
-     panel('window',19.,16.1,4.76,5.81,.12)
    }
    if(c<.8&&i%2===0){
      for(let j=-2;j<=2;j++){
@@ -137,7 +132,7 @@ function chamber(room,uniforms){
        c=vines*(.37+.19*base);
      `:''}
      ${id==='window'?`
-       vec2 grid=abs(fract(st*(p.y>12.?vec2(5.,3.):vec2(9.,12.)))-.5);
+       vec2 grid=abs(fract(st*vec2(9.,12.))-.5);
        float width=max(grid.x,grid.y);
        float border=smoothstep(.435,.48,width);
        float fret=1.-smoothstep(.019,.063,abs(grid.x+grid.y-.5));
@@ -151,7 +146,16 @@ function chamber(room,uniforms){
        c+=vec3(.175,.092,.038)*max(n.y,0.);
      `:''}
      if(radius>7.&&p.y>19.89){
-       c*=.61+.12*cos((p.y-20.1)*6.283);
+       float row=floor(p.y-20.);
+       float h=fract(p.y-20.);
+       float angle=atan(p.z,p.x)/6.2831853;
+       float u=abs(fract(angle*32.+.5*mod(row,2.))-.5);
+       float petal=.46*(1.-pow(abs(2.*h-1.),1.46));
+       float vein=exp(-abs(u-.15*sin(3.14159*h))*125.);
+       float veins=exp(-abs(u-petal)*52.)+.65*exp(-abs(u-.78*petal)*67.);
+       c*=.56+.14*cos((p.y-20.1)*6.283);
+       c+=vec3(.24,.135,.047)*(veins+.39*vein)*(.56+.44*formation);
+       c+=vec3(.025,.068,.063)*(1.-smoothstep(petal-.02,petal+.02,u));
      }
      if(radius<4.55){
        float falloff=exp(-pow((radius-3.15)*1.72,2.));
@@ -296,7 +300,7 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
    if(walk>1.45&&!loading&&!ready&&attempts<3&&performance.now()>retryAt){
      attempts++
      loading=true
-     figure(room,uniforms).then(surface=>{murals.bind(surface);ready=true}).catch(err=>{
+     figure(room,uniforms,murals.sampleCount).then(surface=>{murals.bind(surface);ready=true}).catch(err=>{
        console.warn('造像加载失败',err)
        retryAt=performance.now()+15000
        loading=false
@@ -305,11 +309,11 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
    room.visible=walk>4.85&&!focus
    uniforms.invitation.value=smooth(walk,5.03,6.03)
    if(!room.visible||walk<=threshold){
-     uniforms.formation.value=0
+     uniforms.flow.value=uniforms.formation.value=0
      return
    }
    const u=(walk-threshold)/(endWalk-threshold)
-   const lift=smooth(u,.72,1),tilt=smooth(walk,6.89,8.23)
+   const lift=smooth(u,.72,1),tilt=smooth(walk,7.05,8.23)
    const mobile=camera.aspect<.85
    const approach=smooth(walk,5.27,6.13)
    const distance=T.math.lerp(24.74-7.18*(walk-threshold),10.64,approach)-1.98*smooth(walk,6.76,8.25)
@@ -321,8 +325,13 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
    camera.fov=T.math.lerp(camera.fov,mobile?81:65,approach)
    camera.fov=T.math.lerp(camera.fov,mobile?74:46,tilt)
    uniforms.inspect.value=id?mix:0
-   uniforms.flow.value=ready?smooth(walk,6.65,8.07):0
-   uniforms.formation.value=ready?smooth(walk,6.95,8.13):0
+   // A near-linear middle avoids the speed surge from nesting smoothsteps.
+   // Ease only the ends and limit catch-up after a slow model download.
+   const x=Math.min(1,Math.max(0,(walk-6.65)/1.54))
+   const target=ready?x*(.85+.15*x*(3-2*x)):0
+   const previous=uniforms.flow.value
+   uniforms.flow.value=reduced||x===0?target:Math.min(target,previous+dt*.54)
+   uniforms.formation.value=smooth(uniforms.flow.value,.24,.95)
    uniforms.density.value=renderer.domElement.height/85
    murals.tick(id,mix,hover,dt,d)
  }

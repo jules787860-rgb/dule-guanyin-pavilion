@@ -1,6 +1,7 @@
 import * as T from '../entrance-core.js'
 import {Z as Geometry,W as Attribute,qa as Points} from '../module-core-2.js'
 import {lite} from '../resources.js'
+import {arrivalFront} from './figure.js'
 import {layout,movement} from './layers.js'
 
 // South entrance, increasing towards east. Caption order follows the surveyed walls.
@@ -20,7 +21,8 @@ export function procession(room,atlas,uniforms,reduced){
  const plane=new T.Plane(wallWidth,wallHeight), walls=[]
  let seed=984
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const count=lite?1152:2880
+ const count=lite?3000:innerWidth<650?4063:7813
+ const restingCount=lite?1152:2880
  for(const [index,id] of bays.flat().entries()){
    const angle=stations[index],wall=new T.Group()
    wall.name='Arhat-'+id
@@ -65,59 +67,112 @@ export function procession(room,atlas,uniforms,reduced){
    for(let i=0;i<positions.length;i++)positions[i]=random()
    grains.setAttribute('position',new Attribute(positions,3))
    grains.setAttribute('destination',new Attribute(new Float32Array(count*3),3))
+   grains.setAttribute('surfaceNormal',new Attribute(new Float32Array(count*3),3))
+   grains.setAttribute('wallGrain',new Attribute(new Float32Array(count).fill(1,0,restingCount),1))
+   grains.setDrawRange(0,restingCount)
    const gold=new Points(grains,new T.Shader({
      uniforms:params,transparent:true,blending:T.additive,depthWrite:false,
      vertexShader:common+`
-       attribute vec3 destination;
+       ${arrivalFront}
+       attribute vec3 destination,surfaceNormal;
+       attribute float wallGrain;
+       varying vec3 tint;
+       varying vec2 trail;
        varying float alpha;
-       uniform float density;
+       uniform float density,motion;
        float value(vec2 p){return dot(texture2D(paint,p).rgb,vec3(.34,.53,.13));}
        void main(){
          v=position.xy;
          float n=position.z;
-         float detail=abs(value(v+vec2(.009,0.))-value(v-vec2(.009,0.)))+
-                      abs(value(v+vec2(0.,.007))-value(v-vec2(0.,.007)));
-         float spark=.5+.5*sin(n*144.+phase+clock*(.7+1.3*n));
-         vec3 p=vec3((v-.5)*vec2(4.1,5.57),.035+.04*spark);
-         float start=.224*n+.28*destination.y/16.+.06*(1.+sin(phase*3.));
-         float t=smoothstep(max(.0,start),start+.41,flow);
+         float lane=floor(n*3.);
+         float scatter=fract(n*3.)-.5;
+         float wave=sin(phase*3.+1.83*lane);
+         float pulse=.5+.5*sin(n*137.+phase+clock*(.72+v.x*.94));
+         // Weave several narrow, staggered currents. Their arrival time follows
+         // surface height, while speed and lift vary from one wall to the next.
+         float landing=front(destination)+.045*wave+.13*scatter+.05*(v.x-.5);
+         float duration=.368+.026*cos(phase+lane*2.4)+.048*(v.y-.5);
+         float leave=max(.0,landing-duration);
+         float t=smoothstep(leave,landing,flow);
          float arch=4.*t*(1.-t);
-         vec3 origin=(modelMatrix*vec4(p,1.)).xyz;
-         vec3 dest=destination+vec3(0.,.86,-42.6);
-         vec3 point=mix(origin,dest,t);
-         float bend=2.3+1.4*sin(phase*4.+n*.78)+.45*sin(8.*t+n);
-         vec3 spine=vec3(8.1*sin(phase)+bend*cos(phase),5.+sin(phase*3.)*.97+1.33*n,-42.6+8.1*cos(phase)-bend*sin(phase));
-         point=mix(point,spine,.87*arch);
-         point.y+=arch*(.64+.17*sin(v.y*17.+phase));
-         point.x+=arch*.3*sin(n*9.+t*4.);
-         alpha=(.025+smoothstep(.10,.5,detail))*(.056+.46*spark*spark)*arrival(v);
-         alpha=alpha*(1.-.8*inspect)*(1.-t)+arch*(.09+.59*spark*spark)*(.24+.76*smoothstep(.04,.32,detail));
-         alpha*=1.-.94*smoothstep(.86,1.,flow);
+         float detail=0.;
+         if(t<.95){
+           detail=abs(value(v+vec2(.009,0.))-value(v-vec2(.009,0.)))+
+                  abs(value(v+vec2(0.,.007))-value(v-vec2(0.,.007)));
+         }
+         vec3 local=vec3((v-.5)*vec2(4.1,5.57),.035+.04*pulse);
+         vec3 start=(modelMatrix*vec4(local,1.)).xyz;
+         vec3 axis=vec3(0.,0.,-42.6);
+         vec3 dest=axis+destination+vec3(0.,.86,0.);
+         float sparkle=smoothstep(.978,1.,v.x);
+         dest+=surfaceNormal*(.009+sparkle*(.04+.12*pulse));
+         vec3 point=mix(start,dest,t);
+         float bank=sin(phase);
+         float winding=.58*sin(phase*3.)+.32*bank;
+         float a=phase+motion*(winding*t+.071*sin(6.283*t+phase));
+         vec3 radial=vec3(sin(a),0.,cos(a));
+         vec3 tangent=vec3(cos(a),0.,-sin(a));
+         // Narrow along a moving path, keeping the radial speed continuous.
+         // Each current rises with the advancing edge of the figure.
+         float crest=smoothstep(.33,.93,flow);
+         float rise=.55+.85*sin(phase*4.)+.32*wave;
+         vec3 stream=axis+radial*(15.53*(1.-t))+tangent*(.31*wave+.17*scatter);
+         stream.y=mix(3.51+.68*sin(phase*6.),2.5+12.4*crest,t*t);
+         stream.y+=motion*arch*(rise+1.6*crest)+.125*sin(7.*t+v.y*6.+clock*.56)+.18*scatter;
+         float braid=smoothstep(.0,.31,t)*(1.-smoothstep(.63,1.,t));
+         point=mix(point,stream,(.962+.033*v.x)*braid);
+         point.y+=motion*.61*arch;
+         float rim=smoothstep(.06,.37,detail);
+         float idle=(.025+rim)*(.06+.42*pulse*pulse)*arrival(v)*(1.-.91*inspect);
+         float airborne=(.043+.38*pulse*pulse)*(.26+.74*rim);
+         // Let fine pigment catch light just before it leaves the wall.
+         float lift=smoothstep(leave-.055,leave+.012,flow)*smoothstep(0.,.13,flow);
+         airborne*=.27+.73*smoothstep(.13,.48,braid);
+         float f=clamp(dot(surfaceNormal,vec3(-.5,.7,.55)),0.,1.);
+         float finalLight=(.17+.83*pulse)*(.081+.225*f)+sparkle*.43*pulse;
+         float settle=smoothstep(.78,1.,t);
+         float linger=1.-smoothstep(.01,.145,flow-landing);
+         alpha=mix(idle*max(wallGrain,.37*lift),airborne,smoothstep(.0,.18,t));
+         alpha=mix(alpha,finalLight+linger*(.056+.18*pulse),settle);
+         tint=mix(vec3(1.,.62,.21),vec3(1.,.9,.6),.29+.5*n+.2*settle);
          vec4 mv=viewMatrix*vec4(point,1.);
          gl_Position=projectionMatrix*mv;
-         gl_PointSize=clamp(density*(2.+spark*3.+3.*arch)/max(4.,-mv.z),1.,4.);
+         float size=mix(2.+pulse*2.4,.86+n*1.85+sparkle*2.2,settle);
+         vec3 direction=mat3(viewMatrix)*(dest-start+tangent*(winding*7.));
+         vec2 screen=direction.xy+mv.xy*direction.z/max(1.,-mv.z);
+         trail=vec2(screen.x,-screen.y)/max(.01,length(screen))*(arch*motion);
+         gl_PointSize=clamp(density*(size+.82*arch)/max(3.,-mv.z),1.,4.5);
        }`,
-     fragmentShader:`varying float alpha;
-       void main(){float r=length(gl_PointCoord-.5);
-         gl_FragColor=vec4(1.,.745,.38,alpha*(1.-smoothstep(.01,.5,r)));}`
+     fragmentShader:`varying float alpha;varying vec3 tint;varying vec2 trail;
+       void main(){
+         vec2 p=gl_PointCoord-.5;
+         float crosswise=dot(p,vec2(-trail.y,trail.x));
+         float r=sqrt(dot(p,p)+1.35*crosswise*crosswise);
+         gl_FragColor=vec4(tint,alpha*(1.-smoothstep(.01,.5,r)));}`
    }))
    gold.frustumCulled=false;gold.renderOrder=2
    wall.add(gold)
    walls.push({id,params,grains})
  }
  return {
+   sampleCount:count*walls.length,
    bind(surface){
-     for(const {grains} of walls){
-       const dest=grains.attributes.destination
+     const {position,normal}=surface.attributes
+     // Stride across the seeded sample so each surface vertex is used exactly once.
+     for(const [index,{grains}] of walls.entries()){
+       const dest=grains.attributes.destination,dir=grains.attributes.surfaceNormal
        for(let i=0;i<count;i++){
-         const k=Math.floor(random()*surface.count)
-         dest.setXYZ(i,surface.getX(k),surface.getY(k),surface.getZ(k))
+         const k=i*walls.length+index
+         dest.setXYZ(i,position.getX(k),position.getY(k),position.getZ(k))
+         dir.setXYZ(i,normal.getX(k),normal.getY(k),normal.getZ(k))
        }
-       dest.needsUpdate=true
+       dest.needsUpdate=dir.needsUpdate=true
      }
+     surface.dispose()
    },
    tick(id,mix,hover,dt,d){
      for(const w of walls){
+       w.grains.setDrawRange(0,uniforms.flow.value>0?count:restingCount)
        const p=w.params
        p.lit.value=T.math.damp(p.lit.value,w.id===hover?1:0,9,dt)
        p.nearby.value=w.id===id?mix:0
