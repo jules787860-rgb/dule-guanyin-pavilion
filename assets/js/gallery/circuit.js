@@ -29,7 +29,7 @@ export function circuit(){
      const span=Math.max(height/.76,pictureWidth/(aspect*.86))/zoom
      return {span,x:Math.max(0,(pictureWidth-aspect*span)*.5),y:Math.max(0,(height-span)*.5)}
    },
-   adjacent(id,step){return ids[(ids.indexOf(id)-step+16)%16]},
+   adjacent(id,step){return ids[(ids.indexOf(id)-step+ids.length)%ids.length]},
    select(id,first){
      exitArc=null; height=pictureHeight(id)
      const a=wrap(stations[ids.indexOf(id)])
@@ -53,7 +53,7 @@ export function circuit(){
      // Resolve the approach on the short arc; keep the return on the same side.
      if(mix===1)exitArc=wrap(angle)
      const t=mix, orbit=(exitArc===null?wrap(angle):exitArc+wrap(angle-exitArc))*t
-     const dist=5.64,r=math.lerp(camera.position.z-center,wallRadius-dist,t)
+     const dist=6.94,r=math.lerp(camera.position.z-center,wallRadius-dist,t)
      const s=Math.sin(angle),c=Math.cos(angle)
      const size=Math.max(height/.76,pictureWidth/(camera.aspect*.86))
      const offset=clamp(panX,Math.max(0,(pictureWidth-size*camera.aspect/zoom)*.5))*t

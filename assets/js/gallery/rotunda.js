@@ -1,4 +1,4 @@
-import {procession} from './relics.js'
+import {procession,bayCount,bayAngle,wallHeight} from './relics.js'
 import * as T from '../entrance-core.js'
 import {va as Cylinder,ta as Box} from '../module-core-2.js'
 import {a as merge} from '../module-core-1.js'
@@ -23,20 +23,30 @@ function chamber(room,uniforms){
  }
  const ring=(id,r,y,h)=>add(id,new Cylinder(r,r,h,96),0,y,0)
  const column=(id,x,y,z,r,h)=>add(id,new Cylinder(r,r,h,12),x,y,z)
- for(let i=0;i<24;i++){
-   const t=tau*(i+.5)/24,s=Math.sin(t),c=Math.cos(t)
+ const span=r=>2*r*Math.tan(bayAngle/2)
+ const low=wallHeight+.28,upper=12.87
+ for(let i=0;i<bayCount;i++){
+   const t=bayAngle*(i+.5),s=Math.sin(t),c=Math.cos(t)
+   const mid=t+bayAngle*.5
    const panel=(id,r,y,w,h,d)=>add(id,new Box(w,h,d),r*s,y,r*c,t)
-   if(c<.98){
-     panel('dark',19.2,11,5.2,22,.25)
-     panel('window',19.,3.2,4.76,5.81,.12)
-     for(const y of [1.1,5.05])panel('bronze',18.88,y,4.64,.074,.24)
-     panel('red',18.88,3.2,.1,5.84,.19)
-   }
-   else{
-     // Back the two jambs of the south entrance when looking towards the corridor.
-     add('dark',new Box(2.65,6.3,.28),Math.sign(s)*4.09,3.15,19.24)
-     add('red',new Box(.21,6.3,.34),Math.sign(s)*3.15,3.15,19.07)
-     panel('dark',19.2,14.05,5.23,16,.26)
+   const cross=(id,r,y,w,h,d)=>add(id,new Box(w,h,d),r*Math.sin(mid),y,r*Math.cos(mid),mid)
+   if(i===bayCount-1){
+     // Bridge the last corridor beam to the reveal between the two south posts.
+     for(const sign of [-1,1]){
+       add('red',new Box(.28,low,4.15),sign*2.94,low/2,17.18)
+       add('bronze',new Box(.31,.12,4.15),sign*2.94,5.19,17.18)
+       add('red',new Box(.28,5.3,.34),sign*3.04,2.65,19.08)
+     }
+     cross('dark',19.2,13.5,span(19.2)+.08,17,.26)
+     cross('red',17.28,5.22,5.75,.18,3.64)
+     for(const z of [16.3,17.43,18.56])cross('teal',z,5.07,5.75,.13,.2)
+     cross('red',15.52,6.17,span(15.52),2.18,.34)
+     cross('vine',15.3,6.11,5.42,.76,.09)
+     for(const y of [5.15,5.68,6.54])cross('bronze',15.29,y,5.62,.075,.17)
+   }else{
+     cross('dark',19.2,11,span(19.2)+.08,22,.25)
+     cross('red',15.48,.13,span(15.48),.26,.32)
+     cross('gold',15.47,.225,span(15.47),.022,.38)
    }
    if(c<.8&&i%2===0){
      for(let j=-2;j<=2;j++){
@@ -51,16 +61,16 @@ function chamber(room,uniforms){
    }
    const x=15.3*s,z=15.3*c
    column('red',x,10,z,.26,20)
-   add('arm',cast('arms',[.69,.58,-.61]),x,5.34,z,t)
-   add('arm',cast('arms',[.69,.56,-.6]),x,11.86,z,t)
-   const mid=t+tau/48
-   add('rail',cast('rail',[.854,.82,-1]),15.28*Math.sin(mid),6.98,15.28*Math.cos(mid),mid)
-   add('rail',cast('rail',[.854,.82,-1]),15.28*Math.sin(mid),13.47,15.28*Math.cos(mid),mid)
-   for(const y of [.3,5.31,11.8,18.5]){
+   add('arm',cast('arms',[.69,.58,-.61]),x,low-.51,z,t)
+   add('arm',cast('arms',[.69,.56,-.6]),x,upper-.49,z,t)
+   for(const y of [low,upper]){
+     add('rail',cast('rail',[.854*span(15.28)/4.02,.82,-1]),15.28*Math.sin(mid),y+1.13,15.28*Math.cos(mid),mid)
+   }
+   for(const y of [.3,low-.54,upper-.55,18.5]){
      column('bronze',x,y,z,.43,.19)
      column('gold',x,y+.12,z,.44,.045)
    }
-   for(const y of [5.85,12.35,18.85]){
+   for(const y of [low,upper,18.85]){
      if(y>18){
        panel('bronze',15.28,y-.37,.91,.16,.93)
        panel('red',15.28,y-.21,1.3,.19,1.15)
@@ -74,13 +84,12 @@ function chamber(room,uniforms){
        panel('bronze',15.2,y+.43,3.2,.13,2.5)
        panel('gold',15.2,y+.51,3.24,.03,2.54)
      }
-     const arc=t+tau/48
      for(const [key,h,dy] of [['red',.52,.84],['gold',.06,.54],['teal',.22,1.19]]){
-       add(key,new Box(4.22,h,1.4),15.6*Math.sin(arc),y+dy,15.6*Math.cos(arc),arc)
+       cross(key,15.6,y+dy,span(16.3),h,1.4)
      }
-     add('vine',new Box(3.8,.465,.09),14.86*Math.sin(arc),y+.843,14.86*Math.cos(arc),arc)
+     cross('vine',14.86,y+.843,span(14.86)-.2,.465,.09)
      // Keep the face of each mural clear. Only alternate lower posts carry lamps.
-     if(y>6||i%2)continue
+     if(y!==low||i%2||i===(bayCount-1)/2)continue
      const lx=s*14.78,lz=c*14.78
      column('bronze',lx,y-.52,lz,.028,1.04)
      column('lamp',lx,y-1.45,lz,.19,.92)
@@ -109,8 +118,8 @@ function chamber(room,uniforms){
  }
  const wood=texture('assets/murals/timber.jpg')
  wood.wrapS=wood.wrapT=T.Repeat
- sky(room,uniforms,wood)
- const colors={altar:[.27,.12,.047],arm:[.33,.147,.064],rail:[.36,.146,.063],vine:[1,1,1],dark:[.035,.045,.05],red:[.235,.084,.047],bronze:[.52,.28,.09],teal:[.044,.19,.18],gold:[.87,.59,.237],window:[.23,.18,.103],lamp:[1,.75,.29]}
+ sky(room,uniforms,wood,bayCount,low,upper)
+ const colors={altar:[.27,.12,.047],arm:[.33,.147,.064],rail:[.36,.146,.063],vine:[1,1,1],dark:[.035,.045,.05],red:[.235,.084,.047],bronze:[.52,.28,.09],teal:[.044,.19,.18],gold:[.87,.59,.237],lamp:[1,.75,.29]}
  for(const [id,batch] of groups){
    const mat=new T.Shader({side:T.twoSides,uniforms:{...uniforms,wood:{value:wood},scrollwork:{value:ornament('scrollwork')},rosette:{value:ornament('lotus')},tone:{value:new T.Vec3(...colors[id])},clock},
     vertexShader:`varying vec3 p,n; varying vec2 st;
@@ -121,8 +130,8 @@ function chamber(room,uniforms){
      vec2 uv=vec2(p.x+p.z,p.y)*.4;
      float base=texture2D(wood,uv).r;
      float radius=length(p.xz);
-     float glow=pow(max(.0,cos((p.y-4.4)*.966)),3.);
-     float sector=atan(p.z,p.x)*24.;
+     float glow=pow(max(.0,cos((p.y-${low-1.45})*.966)),3.);
+     float sector=atan(p.x,p.z)*${bayCount}.;
      float lightPool=pow(.5-.5*cos(sector),3.)*glow;
      vec3 c=tone*(.3+.95*base)*(.5+.24*glow+.45*abs(n.x)+.32*n.y);
      c*=.83+.23*max(0.,dot(n,normalize(vec3(-p.x,3.,-p.z))));
@@ -130,16 +139,6 @@ function chamber(room,uniforms){
      ${id==='vine'?`
        vec3 vines=texture2D(scrollwork,st).rgb;
        c=vines*(.37+.19*base);
-     `:''}
-     ${id==='window'?`
-       vec2 grid=abs(fract(st*vec2(9.,12.))-.5);
-       float width=max(grid.x,grid.y);
-       float border=smoothstep(.435,.48,width);
-       float fret=1.-smoothstep(.019,.063,abs(grid.x+grid.y-.5));
-       float cold=.38+.96*smoothstep(1.8,20.,p.y);
-       float light=smoothstep(.0,.5,min(st.x,1.-st.x))*.24+.74;
-       vec3 paper=vec3(.063,.182,.218)*cold+vec3(.175,.085,.024)*lightPool;
-       c=mix(paper*light,vec3(.044,.042,.034),max(border,.75*fret));
      `:''}
      ${id==='arm'||id==='rail'?`
        c*=1.38+.35*abs(n.z);

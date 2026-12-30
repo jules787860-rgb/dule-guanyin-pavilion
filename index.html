@@ -9,20 +9,21 @@
 {
   "imports": {
     "./assets/js/ui.js": "./assets/js/ui.js?v=26",
-    "./assets/js/history.js": "./assets/js/history.js?v=20",
-    "./assets/js/history-film.js": "./assets/js/history-film.js?v=20",
+    "./assets/js/history.js": "./assets/js/history.js?v=27",
+    "./assets/js/history-film.js": "./assets/js/history-film.js?v=27",
     "./assets/js/gallery/timber.js": "./assets/js/gallery/timber.js?v=20",
-    "./assets/js/gallery/relics.js": "./assets/js/gallery/relics.js?v=26",
+    "./assets/js/gallery/circuit.js": "./assets/js/gallery/circuit.js?v=27",
+    "./assets/js/gallery/relics.js": "./assets/js/gallery/relics.js?v=27",
     "./assets/js/resources.js": "./assets/js/resources.js?v=24",
-    "./assets/js/sound.js": "./assets/js/sound.js?v=20",
+    "./assets/js/sound.js": "./assets/js/sound.js?v=27",
     "./assets/js/gallery/landscape.js": "./assets/js/gallery/landscape.js?v=26",
-    "./assets/js/gallery/firmament.js": "./assets/js/gallery/firmament.js?v=26",
+    "./assets/js/gallery/firmament.js": "./assets/js/gallery/firmament.js?v=27",
     "./assets/js/gallery/gallery.js": "./assets/js/gallery/gallery.js?v=25",
     "./assets/js/gallery/ending.js": "./assets/js/gallery/ending.js?v=20",
     "./assets/js/gallery/figure.js": "./assets/js/gallery/figure.js?v=26",
     "./assets/js/gallery/layers.js": "./assets/js/gallery/layers.js?v=20",
     "./assets/js/gallery/murals.js": "./assets/js/gallery/murals.js?v=25b",
-    "./assets/js/gallery/rotunda.js": "./assets/js/gallery/rotunda.js?v=26",
+    "./assets/js/gallery/rotunda.js": "./assets/js/gallery/rotunda.js?v=27",
     "./assets/js/gallery/reflection.js": "./assets/js/gallery/reflection.js?v=25"
   }
 }
@@ -34,14 +35,14 @@
   <link rel="preload" href="assets/fonts/ma-shan-zheng.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/misc/pavilion.edges?v=24" as="fetch" crossorigin>
   <link rel="stylesheet" href="assets/css/entrance.css">
-  <link rel="stylesheet" href="assets/css/history.css">
+  <link rel="stylesheet" href="assets/css/history.css?v=27">
   <link rel="stylesheet" href="assets/css/gallery.css?v=25">
   <link rel="stylesheet" href="assets/css/ending.css">
   <link rel="stylesheet" href="assets/css/sound.css">
   <link rel="stylesheet" href="assets/guanyin/tokens.css">
   <link rel="stylesheet" href="assets/css/pavilion.css?v=20">
   <link rel="stylesheet" href="assets/css/dawn.css">
-  <link rel="stylesheet" href="assets/css/boot.css">
+  <link rel="stylesheet" href="assets/css/boot.css?v=27">
 </head>
 <body class="mui">
   <main class="mui-pre" id="muiPre" aria-label="独乐寺观音阁入场">
@@ -81,13 +82,8 @@
   <section id="boot" aria-label="展览加载">
     <div class="measure"><span id="phase" role="status">正在准备展览</span><span id="percent"></span></div>
     <div id="progress" role="progressbar" aria-label="展览加载进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-    <div id="bootActions">
-      <button id="retryBoot" type="button">重新加载</button>
-      <a id="lightMode" href="?quality=lite">降低画质</a>
-      <a href="lite.html">静态图鉴</a>
-    </div>
   </section>
-  <script type="module" id="entryModule" src="assets/js/app.js?v=25b"></script>
-  <script src="assets/js/boot.js?v=20"></script>
+  <script type="module" id="entryModule" src="assets/js/app.js?v=27"></script>
+  <script src="assets/js/boot.js?v=27"></script>
 </body>
 </html>

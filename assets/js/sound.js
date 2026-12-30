@@ -40,7 +40,7 @@ export function soundscape(d){
   const Audio=window.AudioContext||window.webkitAudioContext
   if(!Audio){
     button.hidden=true
-    window.exhibitBoot.fail('浏览器不支持声音播放，请换用系统浏览器或查看静态图鉴')
+    window.exhibitBoot.fail('浏览器不支持声音播放，请换用系统浏览器')
     throw Error('Web Audio unavailable')
   }
   let ctx,master,scene,room,outside,music,voice
@@ -122,7 +122,7 @@ export function soundscape(d){
           }catch(error){
             if(attempt===3){
               pending.length=0
-              window.exhibitBoot.fail('展览资源载入失败，请重新加载')
+              window.exhibitBoot.fail('展览资源载入失败，请刷新页面')
               throw error
             }
             await new Promise(resolve=>setTimeout(resolve,attempt*450))
@@ -257,7 +257,7 @@ export function soundscape(d){
     else if(!muted)enable()
   })
   try{load()}catch(error){
-    window.exhibitBoot.fail('无法启动声音，请换用系统浏览器或查看静态图鉴')
+    window.exhibitBoot.fail('无法启动声音，请换用系统浏览器')
     throw error
   }
   refresh()

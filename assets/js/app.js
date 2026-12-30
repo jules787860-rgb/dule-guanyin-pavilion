@@ -187,12 +187,12 @@ async function oi(container){
   try{
     renderer=new T.Renderer({canvas,antialias:!lite,alpha:true,powerPreference:lite?'default':'high-performance'})
   }catch(err){
-    boot.fail('无法启动 WebGL 2，请换用系统浏览器或查看静态图鉴')
+    boot.fail('无法启动 WebGL 2，请换用系统浏览器')
     throw err
   }
   canvas.addEventListener('webglcontextlost',()=>{
     lost=true
-    boot.fail('三维画面已中断，请重新加载或查看静态图鉴')
+    boot.fail('三维画面已中断，请刷新页面')
   })
   d.sound=soundscape(d)
   const low=lite
@@ -417,5 +417,5 @@ async function oi(container){
 }
 oi(document.getElementById('muiGarden')).catch(err=>{
   console.error(err)
-  boot.fail(err.name==='AbortError'?'网络长时间没有响应，请重新加载':'观音阁载入失败，请检查网络或使用静态图鉴')
+  boot.fail(err.name==='AbortError'?'网络长时间没有响应，请刷新页面':'观音阁载入失败，请检查网络后刷新页面')
 })

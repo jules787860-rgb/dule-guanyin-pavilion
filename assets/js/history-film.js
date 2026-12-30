@@ -179,22 +179,25 @@ void main(){
     c=mix(c,mapBg+lines*smoothstep(.06,.29,.73-length(p)+fleck*.18)*(1.-smoothstep(.36,.54,-p.y)),a);
   }
   if(b>0.&&e<1.){
-    float t=smoothstep(1.91,3.13,time);
-    vec2 f=p/(.73+.20*t)+vec2(0.,-.066+.065*t);
-    vec2 tc=f*vec2(1840./2400.,1.)+.5;
-    vec3 lines=pow(texture2D(front,vec2(tc.x,1.-tc.y)).rgb,vec3(.74));
-    float draw=2.13*(time-1.93)-abs(f.x)-.43*(.46-f.y);
-    float trace=smoothstep(-.18,.08,draw+fleck*.32);
-    vec2 grid=abs(fract(f*18.+.5)-.5);
-    float graph=1.-smoothstep(.003,.022,min(grid.x,grid.y));
-    vec3 survey=ground*vec3(.36,.58,.66)+graph*.04;
-    // Trace the concealed level between the eaves as the second line is read.
-    float reveal=smoothstep(2.37,2.82,time);
-    float level=1.-smoothstep(.031,.058,abs(tc.y-.576));
-    float width=1.-smoothstep(.0,.034,abs(tc.x-.5)+.033-.37*reveal);
-    survey+=vec3(.49,.196,.054)*level*width*(.44+.56*lines.r);
-    survey+=lines*trace*vec3(.85,.76,.63)*(.87+exp(-abs(draw)*14.));
-    c=mix(c,survey,b);
+    // Liang Sicheng, 1932. Tsinghua University Art Museum, 2021, p.18.
+    // https://www.artmuseum.tsinghua.edu.cn/xsyj/gk/202111/W020211102411379529715.pdf#page=18
+    // Attribution: https://www.artmuseum.tsinghua.edu.cn/xsyj/gk/202203/W020221013788916283164.pdf#page=73
+    // Keep the inscription and both scales inside the projected sheet.
+    float t=smoothstep(1.96,2.94,time);
+    float width=mix(min(.534*aspect,.825),min(.91*aspect,.499),portrait);
+    vec2 centre=mix(vec2(.69,.513),vec2(.5,.333),portrait);
+    vec2 sheet=vec2(width,width*483./650.)*(.955+.045*t);
+    vec2 f=(uv-centre)*vec2(aspect,1.)/sheet;
+    vec3 paper=texture2D(front,vec2(f.x,-f.y)+.5).rgb;
+    vec2 inset=.5-abs(f);
+    float margin=min(inset.x,inset.y);
+    float edge=1.-smoothstep(-.002,.002,-margin);
+    float shadow=exp(-18.*length(min(inset+vec2(.0,.022),.0)));
+    vec3 desk=ground*vec3(.67,.65,.64)*(1.-.76*shadow);
+    float open=smoothstep(-.16,.11,(time-1.96)*3.2-abs(f.x)-.14*f.y+fleck*.22);
+    float raking=exp(-pow(abs(f.x+.82-1.7*t+.27*f.y)*4.,2.));
+    paper*=.91+.08*raking+.05*smoothstep(.0,.08,margin);
+    c=mix(c,mix(desk,paper,edge*open),b);
   }
   if(e>0.){
     float t=smoothstep(2.9,4.,time);
@@ -223,7 +226,7 @@ export function historyFilm(renderer,model){
   let timber=model?timberModel(model):null
   const uniforms={
     time:{value:0},aspect:{value:1},portrait:{value:0},
-    building:{value:timber?.target.texture??null},front:{value:texture('assets/misc/south-cad.png')},
+    building:{value:timber?.target.texture??null},front:{value:texture('assets/misc/liang-1932.jpg')},
     plan:{value:texture('assets/misc/temple-plan.png')},mural:{value:new Texture()},
     cropStart:{value:new T.Vec2()},cropSize:{value:new T.Vec2(1,1)}
   }

@@ -1,8 +1,8 @@
-// Runs before the Three.js module graph, so even a failed import has a way out.
+// Runs before the Three.js module graph, so import failures can be reported.
 ;(function(){
   var box=document.getElementById('boot'), label=document.getElementById('phase')
   var bar=document.getElementById('progress'), number=document.getElementById('percent')
-  var help=document.getElementById('bootActions'), timer, failed=false
+  var failed=false
   document.body.classList.add('preparing')
   var params=new URLSearchParams(location.search), quality=params.get('quality')
   // Keep geometry selection independent of bandwidth, core count and window size.
@@ -11,10 +11,6 @@
     (matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0&&
      Math.min(screen.width,screen.height)<720&&!/Windows NT|iPad/.test(navigator.userAgent))
   var low=phone||quality==='lite'
-  params.set('quality','lite')
-  document.getElementById('lightMode').href='?'+params.toString()+location.hash
-  document.getElementById('lightMode').hidden=!!low
-  document.getElementById('retryBoot').onclick=function(){location.reload()}
   function phase(message){
     if(failed)return
     label.textContent=message
@@ -23,8 +19,6 @@
       bar.firstElementChild.style.removeProperty('transform')
       number.textContent=''
     }
-    clearTimeout(timer)
-    timer=setTimeout(function(){help.hidden=false},12000)
   }
   function update(received,total){
     if(failed)return
@@ -43,14 +37,12 @@
   function fail(message){
     if(failed)return
     failed=true
-    clearTimeout(timer)
     label.textContent=message
     box.classList.add('error')
-    box.hidden=help.hidden=false
+    box.hidden=false
   }
   function finish(){
     if(failed)return
-    clearTimeout(timer)
     document.body.classList.remove('preparing')
     box.hidden=true
   }
@@ -77,7 +69,6 @@
     }).catch(function(){})
   }
   var earlyTap=sound.onclick
-  help.hidden=true
   phase('正在准备展览')
   document.getElementById('entryModule').onerror=function(){fail('展览程序载入失败，请检查网络或更换浏览器')}
 })()

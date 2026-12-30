@@ -91,7 +91,7 @@ function garlands(){
  return map
 }
 
-export function sky(room,uniforms,wood){
+export function sky(room,uniforms,wood,bayCount,low,upper){
  const {mountains,mist}=panorama()
  const screen=(r,h,y,textures,fragment,veil=false)=>{
    const mat=new T.Shader({side:T.twoSides,uniforms:{...uniforms,wood:{value:wood},...textures},
@@ -101,10 +101,10 @@ export function sky(room,uniforms,wood){
      }`,
      fragmentShader:`varying vec2 v;uniform sampler2D wood;uniform float clock,flow,formation,inspect;
      ${fragment}`})
-   const ring=new T.Mesh(new Cylinder(r,r,h,144,1,true),mat)
+   const ring=new T.Mesh(new Cylinder(r,r,h,bayCount*8,1,true,-Math.PI/bayCount),mat)
    ring.position.y=y;room.add(ring)
  }
- screen(16.85,5.98,9.62,{mountains:{value:mountains},mist:{value:mist}},`
+ screen(16.85,upper-low-.52,(upper+low)/2+.52,{mountains:{value:mountains},mist:{value:mist}},`
    uniform sampler2D mountains,mist;
    void main(){
      float y=v.y,az=v.x*6.2831853;
@@ -118,11 +118,11 @@ export function sky(room,uniforms,wood){
      c*=shade*(.76+.37*grain)*(.75+.26*light)*(.96+.09*flow-.66*formation-.17*inspect);
      gl_FragColor=vec4(c,1.);
    }`)
- screen(17.4,6.41,16.43,{lattice:{value:tracery()},cloud:{value:ornament('cloud-line',512)}},`
+ screen(17.4,19.635-upper-.875,(19.635+upper+.875)/2,{lattice:{value:tracery()},cloud:{value:ornament('cloud-line',512)}},`
    uniform sampler2D lattice,cloud;
    void main(){
      float y=v.y,az=v.x*6.2831853;
-     vec2 q=vec2(v.x*8.+.16666667,y);
+     vec2 q=vec2(v.x*${bayCount}./3.,y);
      vec3 fret=texture2D(lattice,q).rgb;
      vec2 wind=vec2(fract(v.x*7.+.001*clock),y+.14*sin(az*5.)-.23*flow);
      float line=texture2D(cloud,wind).a;
@@ -140,7 +140,7 @@ export function sky(room,uniforms,wood){
    void main(){
      float a=v.x*6.2831853;
      float sway=(1.-v.y)*.0014*sin(clock*.62+a*7.);
-     vec4 c=texture2D(strands,vec2(v.x*6.+.125+sway,v.y));
+     vec4 c=texture2D(strands,vec2(v.x*${bayCount}./4.+sway,v.y));
      c.rgb*=.92+.15*cos(a*3.)+.18*flow-.36*formation;
      gl_FragColor=c;
    }`,true)
@@ -151,7 +151,7 @@ export function sky(room,uniforms,wood){
    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`varying vec2 v;uniform float clock,formation;
     void main(){
-      float x=150.79645*v.x+.31*v.y+.08*sin(clock*.21+v.x*12.566);
+      float x=${bayCount*2*Math.PI}*v.x+.31*v.y+.08*sin(clock*.21+v.x*12.566);
       float rays=pow(.5+.5*cos(x),6.)*(.61+.39*cos(7.*x+.13*clock));
       float f=smoothstep(0.,.94,v.y)*(1.-smoothstep(.82,1.,v.y));
       gl_FragColor=vec4(.76,.81,.74,(.135+.038*formation)*f*(.18+rays)*(.7+.46*cos(31.416*v.x+.45)));

@@ -6,11 +6,14 @@ import {layout,movement} from './layers.js'
 
 // South entrance, increasing towards east. Caption order follows the surveyed walls.
 export const bays=[[1,2,3,4,5],[6,7,8],[16,15,14],[13,12,11,10,9]]
-export const stations=[4,5,6,7,8,9,10,11,13,14,15,16,17,18,19,20].map(x=>x*Math.PI/12)
-export const pictureWidth=3.13,pictureHeight=id=>pictureWidth*layout(id).height/300
-export const wallRadius=15.53,wallY=3.02,wallWidth=4.10,wallHeight=5.57
+// One south portal, then a full bay for each distinct painting.
+export const bayCount=bays.flat().length+1, bayAngle=2*Math.PI/bayCount
+export const stations=bays.flat().map((_,i)=>(i+1)*bayAngle)
+export const pictureWidth=4.78,pictureHeight=id=>pictureWidth*layout(id).height/300
+export const wallRadius=15.53,wallY=3.735,wallWidth=2*wallRadius*Math.tan(bayAngle/2),wallHeight=7
 const common=`
  uniform sampler2D paint;
+ uniform vec2 size;
  uniform float clock,formation,invitation,phase,lit,nearby,inspect,flow;
  varying vec2 v;
  float arrival(vec2 uv){
@@ -38,11 +41,11 @@ export function procession(room,atlas,uniforms,reduced){
      vertexShader:`varying vec2 v;
        void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
      fragmentShader:common+`
-       uniform float artId,motion;uniform vec2 size;
+       uniform float artId,motion;
        uniform vec4 halo;
        ${movement}
        void main(){
-         vec2 uv=(v-.5)/mix(vec2(1.),size,smoothstep(.08,.84,inspect))+.5;
+         vec2 uv=(v-.5)/size+.5;
          vec2 edge=min(uv,1.-uv),p=vec2(uv.x,1.-uv.y);
          float fall=smoothstep(.0,.095,min(edge.x,edge.y));
          vec3 shift=displacement(p)*motion*fall*(.6+.32*lit+.34*nearby);
@@ -58,8 +61,11 @@ export function procession(room,atlas,uniforms,reduced){
          c+=vec3(.23,.131,.037)*glint*(.45+.53*lit+.56*flow);
          float rim=min(edge.x,edge.y);
          float line=exp(-abs(rim+.007)*500.)+.6*exp(-abs(rim+.016)*700.);
-         vec3 under=vec3(.078,.055,.036)+line*vec3(.48,.29,.123);
-         c=mix(c,under,inspect*(1.-smoothstep(-.003,.001,rim)));
+         // Pigmented mounting occupies the small differences in plate aspect.
+         float silk=.72+.16*cos(85.*rim)+.12*sin(v.y*3.);
+         vec3 under=vec3(.17,.087,.045)*silk+line*vec3(.48,.29,.123);
+         under*=1.-.49*formation-.23*(inspect-nearby);
+         c=mix(c,under,1.-smoothstep(-.003,.001,rim));
          gl_FragColor=vec4(c,1.);
        }`
    })))
@@ -100,7 +106,7 @@ export function procession(room,atlas,uniforms,reduced){
            detail=abs(value(v+vec2(.009,0.))-value(v-vec2(.009,0.)))+
                   abs(value(v+vec2(0.,.007))-value(v-vec2(0.,.007)));
          }
-         vec3 local=vec3((v-.5)*vec2(4.1,5.57),.035+.04*pulse);
+         vec3 local=vec3((v-.5)*size*vec2(${wallWidth},${wallHeight.toFixed(2)}),.035+.04*pulse);
          vec3 start=(modelMatrix*vec4(local,1.)).xyz;
          vec3 axis=vec3(0.,0.,-42.6);
          vec3 dest=axis+destination+vec3(0.,.86,0.);
@@ -116,8 +122,8 @@ export function procession(room,atlas,uniforms,reduced){
          // Each current rises with the advancing edge of the figure.
          float crest=smoothstep(.33,.93,flow);
          float rise=.55+.85*sin(phase*4.)+.32*wave;
-         vec3 stream=axis+radial*(15.53*(1.-t))+tangent*(.31*wave+.17*scatter);
-         stream.y=mix(3.51+.68*sin(phase*6.),2.5+12.4*crest,t*t);
+         vec3 stream=axis+radial*(${wallRadius}*(1.-t))+tangent*(.31*wave+.17*scatter);
+         stream.y=mix(${wallY}+.68*sin(phase*6.),2.5+12.4*crest,t*t);
          stream.y+=motion*arch*(rise+1.6*crest)+.125*sin(7.*t+v.y*6.+clock*.56)+.18*scatter;
          float braid=smoothstep(.0,.31,t)*(1.-smoothstep(.63,1.,t));
          point=mix(point,stream,(.962+.033*v.x)*braid);
@@ -137,11 +143,11 @@ export function procession(room,atlas,uniforms,reduced){
          tint=mix(vec3(1.,.62,.21),vec3(1.,.9,.6),.29+.5*n+.2*settle);
          vec4 mv=viewMatrix*vec4(point,1.);
          gl_Position=projectionMatrix*mv;
-         float size=mix(2.+pulse*2.4,.86+n*1.85+sparkle*2.2,settle);
+         float grainSize=mix(2.+pulse*2.4,.86+n*1.85+sparkle*2.2,settle);
          vec3 direction=mat3(viewMatrix)*(dest-start+tangent*(winding*7.));
          vec2 screen=direction.xy+mv.xy*direction.z/max(1.,-mv.z);
          trail=vec2(screen.x,-screen.y)/max(.01,length(screen))*(arch*motion);
-         gl_PointSize=clamp(density*(size+.82*arch)/max(3.,-mv.z),1.,4.5);
+         gl_PointSize=clamp(density*(grainSize+.82*arch)/max(3.,-mv.z),1.,4.5);
        }`,
      fragmentShader:`varying float alpha;varying vec3 tint;varying vec2 trail;
        void main(){

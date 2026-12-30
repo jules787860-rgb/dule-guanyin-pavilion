@@ -37,6 +37,8 @@ export function chronicle(renderer,model,d){
   const year=find('.history-year'),copy=find('.history-copy'),veil=find('.film-fade')
   const pause=find('.film-pause'),nav=[...node.querySelectorAll('nav button')]
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const query=new URLSearchParams(location.search)
+  let firstShot=query.get('scene')==='history'?Math.max(0,years.indexOf(query.get('year'))):0
   let film,active=false,armed=true,playing=true,shot=-1,t=0,target=0,elapsed=0,exit=0
   let lastTime=-1,lastW,lastH,lastFrame=0,seekUntil=0
   function playback(play){
@@ -79,7 +81,9 @@ export function chronicle(renderer,model,d){
     armed=false
     d.guided=false
     d.dolly=d.target=1
-    elapsed=t=target=exit=seekUntil=0
+    elapsed=exit=seekUntil=0
+    t=target=firstShot
+    firstShot=0
     shot=lastTime=-1
     playback(true)
     node.hidden=false
@@ -127,7 +131,8 @@ export function chronicle(renderer,model,d){
       const [date,era,title,...lines]=shots[i]
       year.textContent=date
       copy.innerHTML='<small><i></i>'+era+'</small><h2>'+title+'</h2>'+
-        lines.map(line=>'<p>'+line+'</p>').join('')
+        lines.map(line=>'<p>'+line+'</p>').join('')+
+        (i===2?'<div class="history-credit">观音阁南立面水彩渲染图 · 梁思成绘</div>':'')
       nav.forEach((el,n)=>el.setAttribute('aria-current',n===i?'step':'false'))
     }
     const out=reduced?1:1-smooth(u,.89,1)
@@ -179,7 +184,7 @@ export function chronicle(renderer,model,d){
       }else if(detailed===false){
         // A failed download must not block the rest of the exhibition.
         prepared=true
-        // The film uses its survey view when there is no full geometry.
+        // The film uses the watercolour when there is no full geometry.
       }else{
         film.draw(2.6)
         if(copy.textContent!=='正在载入观音阁')copy.textContent='正在载入观音阁'
