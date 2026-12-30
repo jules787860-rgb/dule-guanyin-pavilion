@@ -58,7 +58,7 @@ export function chronicle(renderer,model,d){
       if(id===generation)detailed=full
     }).catch(err=>{
       if(id!==generation)return
-      console.warn('完整阁体下载失败，切换南立面图',err)
+      console.warn('完整阁体下载失败，切换横剖面图',err)
       detailed=false
     }).finally(()=>{if(id===generation)loading=false})
   }
@@ -91,7 +91,7 @@ export function chronicle(renderer,model,d){
     node.style.setProperty('--show',0)
     veil.style.opacity=0
     film??=historyFilm(renderer,phone?null:model)
-    if(detailed!==false)prepare()
+    if(t<1.3&&detailed!==false)prepare()
   }
   function jump(i){
     if(i>=shots.length)return finish()
@@ -132,7 +132,7 @@ export function chronicle(renderer,model,d){
       year.textContent=date
       copy.innerHTML='<small><i></i>'+era+'</small><h2>'+title+'</h2>'+
         lines.map(line=>'<p>'+line+'</p>').join('')+
-        (i===2?'<div class="history-credit">观音阁南立面水彩渲染图 · 梁思成绘</div>':'')
+        (i===2?'<div class="history-credit">观音阁横剖面图 · 梁思成绘</div>':'')
       nav.forEach((el,n)=>el.setAttribute('aria-current',n===i?'step':'false'))
     }
     const out=reduced?1:1-smooth(u,.89,1)
@@ -176,6 +176,7 @@ export function chronicle(renderer,model,d){
     root.classList.add('history-on')
     node.style.setProperty('--show',smooth(elapsed,fade,fade*2))
     if(!prepared&&Math.min(t,target)<1.3){
+      if(detailed!==false)prepare()
       if(detailed){
         film.attach(detailed)
         detailed=null
@@ -184,14 +185,25 @@ export function chronicle(renderer,model,d){
       }else if(detailed===false){
         // A failed download must not block the rest of the exhibition.
         prepared=true
-        // The film uses the watercolour when there is no full geometry.
+        // The film uses the section when there is no full geometry.
       }else{
-        film.draw(2.6)
+        film.draw(1.5)
         if(copy.textContent!=='正在载入观音阁')copy.textContent='正在载入观音阁'
         year.textContent=''
         shot=-1
         return true
       }
+    }
+    // Keep the voice and the sweep of the drawing together on a slow link.
+    if(film.waitingForSection&&target>=1.91&&target<3){
+      if(copy.textContent!=='正在载入观音阁'){
+        copy.textContent='正在载入观音阁'
+        year.textContent=''
+        shot=-1
+      }
+      film.draw(2.6)
+      lastTime=-1
+      return true
     }
     if(playing)target=Math.min(shots.length,target+delta/duration)
     t+=(target-t)*(1-Math.exp(-dt*9))

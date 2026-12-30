@@ -2,6 +2,7 @@
 import * as T from './entrance-core.js'
 import {L as Texture} from './module-core-2.js'
 import {texture} from './gallery/timber.js'
+import {download} from './resources.js'
 import {plate} from './gallery/plates.js'
 import {muralURL} from './gallery/murals.js'
 
@@ -179,25 +180,46 @@ void main(){
     c=mix(c,mapBg+lines*smoothstep(.06,.29,.73-length(p)+fleck*.18)*(1.-smoothstep(.36,.54,-p.y)),a);
   }
   if(b>0.&&e<1.){
-    // Liang Sicheng, 1932. Tsinghua University Art Museum, 2021, p.18.
-    // https://www.artmuseum.tsinghua.edu.cn/xsyj/gk/202111/W020211102411379529715.pdf#page=18
-    // Attribution: https://www.artmuseum.tsinghua.edu.cn/xsyj/gk/202203/W020221013788916283164.pdf#page=73
-    // Keep the inscription and both scales inside the projected sheet.
-    float t=smoothstep(1.96,2.94,time);
-    float width=mix(min(.534*aspect,.825),min(.91*aspect,.499),portrait);
-    vec2 centre=mix(vec2(.69,.513),vec2(.5,.333),portrait);
-    vec2 sheet=vec2(width,width*483./650.)*(.955+.045*t);
-    vec2 f=(uv-centre)*vec2(aspect,1.)/sheet;
-    vec3 paper=texture2D(front,vec2(f.x,-f.y)+.5).rgb;
-    vec2 inset=.5-abs(f);
-    float margin=min(inset.x,inset.y);
-    float edge=1.-smoothstep(-.002,.002,-margin);
-    float shadow=exp(-18.*length(min(inset+vec2(.0,.022),.0)));
-    vec3 desk=ground*vec3(.67,.65,.64)*(1.-.76*shadow);
-    float open=smoothstep(-.16,.11,(time-1.96)*3.2-abs(f.x)-.14*f.y+fleck*.22);
-    float raking=exp(-pow(abs(f.x+.82-1.7*t+.27*f.y)*4.,2.));
-    paper*=.91+.08*raking+.05*smoothstep(.0,.08,margin);
-    c=mix(c,mix(desk,paper,edge*open),b);
+    // Project the section directly from the supplied 4284 x 3768 plate.
+    // Coordinates are in the original sheet, measured from its top left.
+    float t=smoothstep(1.99,2.9,time);
+    float height=mix(min(.765,.547*aspect),min(.394,aspect*.969),portrait);
+    vec2 centre=mix(vec2(.687,.491),vec2(.5,.34),portrait);
+    vec2 f=(uv-centre)*vec2(aspect,1.)/(height*(.956+.044*t));
+    vec2 paper=vec2(.403,.538)+f*vec2(3768./4284.,1.)*.787;
+    vec2 tc=vec2(paper.x,1.-paper.y);
+    // Compare the ink with the nearby paper at a coarser mip level.
+    // Keep fine pencil strokes visible as the projected plate recedes.
+    float light=texture2D(front,tc).r;
+    float field=textureLod(front,tc,5.32).r;
+    field=max(field,textureLod(front,tc,6.78).r);
+    float x=paper.x,y=paper.y;
+    float dx=abs(x-.403);
+    float statue=1.-smoothstep(.046,.079,dx);
+    float ink=smoothstep(.019,.325-.127*statue,field-light);
+    // Follow the roof pitch above the ridge, and clear the outer marginalia.
+    float roof=.184+.808*dx-.824*dx*dx;
+    roof=mix(.161,roof,smoothstep(.006,.01,dx));
+    float mask=smoothstep(roof-.013,roof-.005,y);
+    mask*=1.-smoothstep(.334,.346,dx);
+    mask*=1.-smoothstep(.93,.941,y);
+    float lowerRoof=.614+.245*max(0.,dx-.21);
+    float bay=smoothstep(.384,.389,y)*(1.-smoothstep(lowerRoof-.006,lowerRoof,y));
+    mask*=1.-bay*smoothstep(.248,.256,dx);
+    mask*=1.-smoothstep(.232,.245,dx)*smoothstep(.537,.552,y)*bay;
+    mask*=1.-smoothstep(.206,.221,dx)*smoothstep(.421,.429,y)*(1.-smoothstep(.479,.49,y));
+    mask*=1.-smoothstep(.64,.65,x)*smoothstep(.6,.61,y)*(1.-smoothstep(.625,.629,y));
+    mask*=1.-smoothstep(.288,.328,dx)*smoothstep(.865,.89,y);
+    float sweep=(time-1.965)*2.32-(.932-y)-.23*abs(x-.403)+fleck*.09;
+    float trace=smoothstep(-.068,.058,sweep);
+    float level=exp(-pow(abs(y-.688)*26.,2.));
+    float reveal=smoothstep(2.37,2.59,time)*(1.-smoothstep(2.72,2.93,time));
+    float glint=level*reveal*(1.-smoothstep(.235,.314,dx));
+    vec3 glow=vec3(1.,.57,.16)*(glint*.177+.074*exp(-abs(sweep)*24.));
+    vec3 lines=mix(vec3(1.10,.975,.774),vec3(1.52,.86,.24),glint);
+    lines*=1.+.52*exp(-abs(sweep)*23.);
+    vec3 desk=ground*vec3(.42,.46,.49);
+    c=mix(c,desk+glow*mask+lines*ink*trace*mask,b);
   }
   if(e>0.){
     float t=smoothstep(2.9,4.,time);
@@ -226,10 +248,30 @@ export function historyFilm(renderer,model){
   let timber=model?timberModel(model):null
   const uniforms={
     time:{value:0},aspect:{value:1},portrait:{value:0},
-    building:{value:timber?.target.texture??null},front:{value:texture('assets/misc/liang-1932.jpg')},
+    building:{value:timber?.target.texture??null},front:{value:new Texture()},
     plan:{value:texture('assets/misc/temple-plan.png')},mural:{value:new Texture()},
     cropStart:{value:new T.Vec2()},cropSize:{value:new T.Vec2(1,1)}
   }
+  // Keep the plate at its original resolution on disk. Bound GPU memory
+  // separately from the full-size pavilion used in the first chapter.
+  let waitingForSection=true
+  async function loadSection(){
+    const data=await download('assets/misc/liang-section.jpg',null)
+    const url=URL.createObjectURL(new Blob([data],{type:'image/jpeg'}))
+    try{
+      const source=await loader.loadAsync(url)
+      const sheet=document.createElement('canvas')
+      sheet.width=Math.min(source.width,window.exhibitBoot.phone?2048:3072,renderer.capabilities.maxTextureSize)
+      sheet.height=Math.round(source.height*sheet.width/source.width)
+      const ctx=sheet.getContext('2d')
+      ctx.imageSmoothingQuality='high'
+      ctx.drawImage(source,0,0,sheet.width,sheet.height)
+      uniforms.front.value.image=sheet
+      uniforms.front.value.needsUpdate=true
+    }finally{URL.revokeObjectURL(url)}
+  }
+  loadSection().catch(err=>console.warn('观音阁剖面图未能载入',err))
+    .finally(()=>{waitingForSection=false})
   loader.load(muralURL(1,'source/'),image=>{
     const [x,y,r,b]=plate(1).crop
     uniforms.cropStart.value.set(x/image.width,y/image.height)
@@ -242,6 +284,7 @@ export function historyFilm(renderer,model){
     fragmentShader:film,depthTest:false,depthWrite:false}))
   scene.add(screen)
   return {
+    get waitingForSection(){return waitingForSection},
     attach(full){
       timber=timberModel(full)
       uniforms.building.value=timber.target.texture
