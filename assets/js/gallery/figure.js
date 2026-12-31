@@ -79,15 +79,15 @@ export async function figure(room,uniforms,count){
    vertexShader:`
     attribute vec4 color;
     varying vec3 p,n,eye;
-    varying float ao;
+    varying float ao,inlay;
     void main(){
-      p=position;n=normal;ao=color.r;
+      p=position;n=normal;ao=color.r;inlay=clamp((color.r-color.b)*1.82,0.,1.);
       eye=cameraPosition-(modelMatrix*vec4(p,1.)).xyz;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
    fragmentShader:shared+`
     varying vec3 p,n,eye;
-    varying float ao;
+    varying float ao,inlay;
     void main(){
       float grain=seed(floor(p*245.));
       float stage=flow-front(p);
@@ -114,6 +114,8 @@ export async function figure(room,uniforms,count){
       c+=vec3(.185,.121,.061)*bounce*(face+.47*crown);
       c+=vec3(.15,.107,.071)*hands*max(0.,dot(N,normalize(vec3(.54,-.47,1.))));
       c*=shade*mix(.933+.131*grain,.984+.031*grain,skin);
+      // R07 stores the pale inlay in the red-blue difference. It follows the lids throughout assembly.
+      c=mix(c,vec3(.96,.776,.5),.46*inlay);
       float polished=mix(.41,.205,skin);
       c+=vec3(1.,.824,.51)*(polished*sheen*shade+mix(.424,.22,skin)*rim*(.45+.55*ao));
       float rear=max(0.,dot(N,normalize(vec3(-p.x,13.5-p.y,-3.8))));
