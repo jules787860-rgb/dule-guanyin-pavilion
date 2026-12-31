@@ -12,8 +12,9 @@ function sample(g,count){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(let i=0;i<ix.length;i+=3){
    a.fromBufferAttribute(pos,ix[i]);b.fromBufferAttribute(pos,ix[i+1]);c.fromBufferAttribute(pos,ix[i+2])
-   // R03 is measured from the lotus base. Sample the main face and smaller crown faces separately.
-   const weight=a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.94 ? 3 : 1
+   // R04 is measured from the lotus base. Sample the main face and smaller crown faces separately.
+   const hand=a.z>1.4 && ((a.x<-.43&&a.y>8.9&&a.y<10.36)||(a.x>.8&&a.y>5.73&&a.y<7.4))
+   const weight=a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.94 ? 2.1 : hand ? 1.58 : 1
    sum+=b.sub(a).cross(c.sub(a)).length()*weight
    area[i/3]=sum
  }
@@ -54,15 +55,14 @@ const shared=`
 `
 // 1-1 section, A-sec2 / etqbx, outlines 67B and 67D–67F.
 // Horizontal profile midpoints move south by about 1.1 m from the skirt
-// at 1.5 m to the head at 12.6 m. R03 already includes part of that lean.
+// at 1.5 m to the head at 12.6 m. R04 already includes part of that lean.
 // Add only the residual in depth, keeping the 5-5 elevation and lotus fixed.
 export function inclination(y){
  const t=Math.min(1,Math.max(0,(y-1.1)/6.7))
  const u=Math.min(1,Math.max(0,(y-11.7)/3.6))
  return .47*t*t*(3-2*t)+.105*u*u*(3-2*u)
 }
-export async function figure(room,uniforms,count){
- const scene=await loadModel('guanyin')
+export function statueGeometry(scene){
  scene.updateMatrixWorld(true)
  let model
  scene.traverse(m=>{if(m.isMesh)model=m})
@@ -84,6 +84,11 @@ export async function figure(room,uniforms,count){
  g.setAttribute('position',new Attribute(positions,3))
  g.setAttribute('normal',new Attribute(normals,3))
  g.computeBoundingSphere()
+ return g
+}
+
+export async function figure(room,uniforms,count){
+ const g=statueGeometry(await loadModel('guanyin'))
  const body=new T.Mesh(g,new T.Shader({
    uniforms,side:T.twoSides,
    vertexShader:`
@@ -109,16 +114,21 @@ export async function figure(room,uniforms,count){
       float rim=pow(1.-clamp(dot(N,V),0.,1.),2.7);
       float sheen=pow(max(0.,dot(N,normalize(L+V))),32.);
       float fill=max(0.,dot(normalize(vec3(.83,.32,-.22)),N));
-      float shade=.25+.75*sqrt(ao);
-      vec3 c=vec3(.186,.084,.041)+vec3(.835,.617,.329)*key+vec3(.395,.226,.097)*fill;
-      // Soft reflected light from below keeps the eyes visible as the camera tilts.
-      float head=smoothstep(10.95,11.65,p.y);
-      float reflected=max(0.,dot(N,normalize(vec3(.28,-.45,1.))));
-      c+=vec3(.26,.182,.103)*reflected*head*(1.-key);
-      c*=shade*mix(.90+.17*grain,.96+.07*grain,head);
-      c+=vec3(1.,.82,.44)*((.435-.165*head)*sheen*shade+.49*rim);
+      // Broader light on the clay planes, narrower reflections on the jewellery.
+      float face=smoothstep(11.33,11.75,p.y)*(1.-smoothstep(13.03,13.3,p.y));
+      float hands=smoothstep(1.41,1.89,p.z)*(1.-smoothstep(10.32,10.61,p.y))*smoothstep(5.64,5.97,p.y);
+      float skin=max(face,hands);
+      float shade=mix(.21+.79*sqrt(ao),.115+.885*pow(max(.0,ao),.76),skin);
+      vec3 c=vec3(.164,.072,.034)+vec3(.845,.626,.328)*key+vec3(.375,.217,.1)*fill;
+      float reflected=max(0.,dot(N,normalize(vec3(.43,-.68,.98))));
+      float bounce=max(0.,dot(N,normalize(vec3(-.37,-.13,1.))));
+      c+=vec3(.36,.238,.127)*reflected*(.21+.79*skin)*(1.-key);
+      c+=vec3(.185,.121,.061)*bounce*face;
+      c*=shade*mix(.933+.131*grain,.984+.031*grain,skin);
+      float polished=mix(.41,.205,skin);
+      c+=vec3(1.,.824,.51)*(polished*sheen*shade+mix(.424,.22,skin)*rim*(.45+.55*ao));
       float rear=max(0.,dot(N,normalize(vec3(-p.x,13.5-p.y,-3.8))));
-      c+=vec3(1.,.561,.154)*(.52*rear+.085)*rim*smoothstep(.45,.95,formation);
+      c+=vec3(1.,.561,.154)*(.55*rear+.067)*rim*smoothstep(.45,.95,formation);
       c+=vec3(.78,.42,.13)*(.14+.86*grain)*(1.-smoothstep(.025,.155,stage));
       gl_FragColor=vec4(c,1.);
     }`

@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>十一面观音 · 造像校准 04</title>
+<meta name="robots" content="noindex,nofollow"><link rel="icon" href="assets/guanyin/mark.svg">
+<style>
+*{box-sizing:border-box}body{height:100dvh;margin:0;background:radial-gradient(ellipse at 49% 34%,#423b32 0,#231f1c 37%,#151515 68%,#101112);color:#f9eccf;font:14px "Songti SC","STSong",serif;overflow:hidden}canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer,aside,nav{position:fixed;z-index:2}header{left:4%;top:6%;pointer-events:none}small{color:#c4a577;letter-spacing:.26em;font:12px system-ui}h1{font-size:clamp(25px,3.1vw,51px);letter-spacing:.13em;font-weight:400;margin:18px 0}p{color:#c1b39e;font-size:13px;line-height:2;letter-spacing:.08em}nav{display:flex;right:4%;top:6%;gap:5px}button{color:#d3c4ae;font:inherit;letter-spacing:.09em;padding:11px 16px;background:#191815ad;border:1px solid #ceaf742e;cursor:pointer;border-radius:3px;transition:border-color .16s}button:hover{color:white;border-color:#bb9860}button.on{background:#e4cb9e;color:#322619;border-color:#e4cb9e}aside{right:4%;top:39%;display:grid;gap:7px}footer{left:4%;bottom:5%;font:12px system-ui;letter-spacing:.09em;color:#a99e8f;pointer-events:none}#note{z-index:3;text-decoration:none;position:fixed;bottom:5%;right:4%;color:#c9aa75;font:12px system-ui}#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+@media(max-width:780px){header{top:3%}header p{display:none}h1{font-size:21px;margin:8px 0}small{font-size:10px}button{font-size:12px;padding:8px}nav{top:12%;left:4%;right:auto}aside{top:auto;bottom:9%;left:0;right:0;display:flex;justify-content:center;gap:3px}body:after{content:"";position:fixed;pointer-events:none;inset:80% 0 0;background:linear-gradient(transparent,#11100fed 75%)}footer{color:#ead9bc;font-size:10px;bottom:4%;width:92%;text-align:center}#note{right:4%;top:4%;font-size:10px;height:20px}}
+aside{top:50%;transform:translateY(-44%)}button:focus-visible{outline:2px solid #fcdf96;outline-offset:2px}header,footer,#note{text-shadow:0 1px 4px #110e09}body:before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#120e0ab5,transparent 29%,transparent 72%,#120e0a8a)} @media(max-height:720px){aside button{padding:8px 13px}} @media(max-width:780px){aside{transform:none;flex-wrap:wrap;top:auto;bottom:8%;padding:0 6%}aside button{padding:6px 10px}nav{top:11%}}
+@media(max-width:780px) and (orientation:portrait){
+ canvas{-webkit-mask-image:linear-gradient(transparent 14%,black 22%,black 78%,transparent 86%);mask-image:linear-gradient(transparent 14%,black 22%,black 78%,transparent 86%)}
+ nav{top:clamp(78px,11vh,102px)}
+}
+</style><body>
+<header><small>独乐寺　／　观音阁</small><h1>十一面观音</h1><p>造像校准　·　<span id="edition">第四稿</span><br>正面、侧面与仰视</p></header>
+<nav><button id=old aria-pressed="false">第三稿</button><button id=new class=on aria-pressed="true">第四稿</button><button id=gold>鎏金</button></nav>
+<aside><button id=face class=on>面部</button><button id=right>举手</button><button id=left>垂手</button><button id=crown>头冠</button><button id=front>全身</button><button id=bust>半身</button><button id=side>侧面</button><button id=up>仰视</button><button id=reset>复位</button></aside>
+<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=30">进入圆厅　→</a><div id=msg>正在载入造像</div>
+<script type=module>
+import * as T from './assets/js/entrance-core.js'
+import {download} from './assets/js/resources.js?v=30'
+import {inclination,statueGeometry} from './assets/js/gallery/figure.js?v=30'
+
+const $=id=>document.getElementById(id)
+const r=new T.Renderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
+r.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(r.domElement)
+const scene=new T.Scene(),flat=new T.Ortho(),pers=new T.Camera(39,1,.05,120)
+const mat=new T.Shader({side:T.twoSides,uniforms:{gold:{value:0}},vertexShader:`
+attribute vec4 color;
+varying vec3 n,v,p;
+varying float ao;
+void main(){n=normalMatrix*normal;vec4 pos=modelViewMatrix*vec4(position,1.);v=-pos.xyz;p=position;ao=color.r;gl_Position=projectionMatrix*pos;}`,
+fragmentShader:`
+varying vec3 n,v,p;varying float ao;uniform float gold;
+void main(){
+ vec3 N=normalize(n),V=normalize(v);
+ if(!gl_FrontFacing)N=-N;
+ vec3 L=normalize(vec3(-.56,.74,.67));
+ float l=max(dot(N,L),0.);
+ float side=max(0.,dot(N,normalize(vec3(.75,.32,-.58))));
+ float back=max(0.,dot(N,normalize(vec3(-.7,.33,-.52))));
+ float rim=pow(1.-abs(dot(V,N)),3.);
+ float h=pow(max(0.,dot(normalize(V+L),N)),mix(22.,38.,gold));
+ float q=pow(clamp(ao,.02,1.),.65);
+ vec3 light=mix(vec3(1.,.885,.714),vec3(.96,.625,.26),gold);
+ vec3 col=(light*(.23+.68*l)+vec3(.19,.17,.16)*max(0.,dot(N,normalize(vec3(.5,-.2,.5)))))*(.22+.78*q);
+ col+=vec3(1.,.86,.61)*((.095+.56*gold)*h+side*.55+rim*(.08+.22*gold))*q;
+ col+=vec3(.7,.72,.72)*back*q*.48;
+ float grit=fract(sin(dot(floor(p*480.),vec3(.121,7.215,6.223)))*14312.272);
+ gl_FragColor=vec4(col*(.974+.05*grit),1.);}`})
+const phone=navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)||
+ (matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<720&&!/Windows NT|iPad/.test(navigator.userAgent))
+async function read(old){
+ const path='assets/misc/'+(old?(phone?'guanyin-lite':'guanyin-r03'):(phone?'guanyin-r04-lite':'guanyin-r04'))+'.glb'
+ let bytes
+ if(!phone&&typeof DecompressionStream==='function'){
+   try{
+     bytes=await download(path+'.gz',null)
+     if(new Uint8Array(bytes)[0]===31)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+   }catch{bytes=null}
+ }
+ if(!bytes)bytes=await download(path,null)
+ const {scene:group}=await new T.Loader().setMeshoptDecoder(T.decoder).parseAsync(bytes,'assets/misc/')
+ const result=new T.Mesh(statueGeometry(group),mat)
+ scene.add(result)
+ return result
+}
+const current=await read(false).catch(error=>{$('msg').textContent='造像载入失败，请刷新页面';throw error})
+let prior
+let mode='face',a=0,b=0,z=1,x=0,y=0,h=0,cam
+function draw(){
+ const aspect=innerWidth/innerHeight,small=innerWidth<=780
+ let center=new T.Vec3(x,y,({face:.95,crown:.62,right:2,left:1.2})[mode]||0)
+ center.z+=inclination(y)
+ cam=mode==='up'?pers:flat
+ const height=h/z*(small?1.48:1)*Math.max(1,(mode==='face'?.585:.54)/aspect)
+ Object.assign(flat,{left:-height*aspect/2,right:height*aspect/2,top:height/2,bottom:-height/2,near:.01,far:130})
+ pers.aspect=aspect;pers.fov=Math.min(96,(small?65:43)/z)
+ if(cam===pers)center.z=1
+ cam.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(cam===pers?12:38).add(center)
+ cam.lookAt(center);cam.updateProjectionMatrix()
+ r.render(scene,cam)
+}
+
+function preset(v){
+ mode=v;z=1;b=v==='up'?-.70:0;a=v==='side'?Math.PI/2:0
+
+ ;[x,y,h]=({face:[-.24,12.38,2.75],right:[-.86,9.51,2.32],left:[1.2,6.61,2.22],crown:[-.23,13.04,5.65],bust:[-.15,10.92,9.9],front:[0,7.64,16.7],side:[0,7.64,16.7],up:[-.2,11.7,10]})[v]
+
+ for(const el of document.querySelectorAll('aside button')){
+  el.classList.toggle('on',el.id===mode)
+  if(el.id!=='reset')el.setAttribute('aria-pressed',String(el.id===mode))
+ }
+ draw()
+}
+async function which(old){
+ if(old&&!prior){
+   $('old').disabled=$('new').disabled=true
+   $('old').textContent='载入中'
+   try{prior=await read(true)}
+   catch{$('old').textContent='重试第三稿';return}
+   finally{$('old').disabled=$('new').disabled=false}
+   $('old').textContent='第三稿'
+ }
+ $('old').setAttribute('aria-pressed',String(old))
+ $('new').setAttribute('aria-pressed',String(!old))
+ $('edition').textContent=old?'第三稿':'第四稿'
+ if(prior)prior.visible=old
+ current.visible=!old
+ $('old').classList.toggle('on',old)
+ $('new').classList.toggle('on',!old)
+ draw()
+}
+$('old').onclick=()=>which(true);$('new').onclick=()=>which(false)
+$('gold').onclick=()=>{mat.uniforms.gold.value=Number($('gold').classList.toggle('on'));draw()}
+for(const e of document.querySelectorAll('aside button'))e.onclick=()=>preset(e.id==='reset'?mode:e.id)
+let touches=new Map(),pinch=0
+const cv=r.domElement
+function scale(f){z=Math.min(4,Math.max(.6,z*f));draw()}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);cv.style.cursor='grabbing'}
+cv.onpointermove=e=>{
+ const o=touches.get(e.pointerId);if(!o)return
+ touches.set(e.pointerId,e)
+ if(touches.size===2){
+  const [u,v]=[...touches.values()],d=Math.hypot(u.clientX-v.clientX,u.clientY-v.clientY)
+  if(pinch)scale(d/pinch);pinch=d;return
+ }
+ const dx=e.clientX-o.clientX,dy=e.clientY-o.clientY
+ if(e.shiftKey){x-=dx*h/innerHeight/z;y+=dy*h/innerHeight/z}
+ else {a-=dx*.009;b=Math.min(1.22,Math.max(-1.22,b+dy*.006))}
+ draw()
+}
+cv.onpointercancel=cv.onpointerup=e=>{touches.delete(e.pointerId);pinch=0;cv.style.cursor=''}
+cv.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))}
+cv.ondblclick=()=>preset(mode)
+window.onresize=()=>{r.setSize(innerWidth,innerHeight);draw()}
+preset(['right','left','face','crown','front','bust','side','up'].includes(location.hash.slice(1))?location.hash.slice(1):'face');window.onresize();$('msg').remove()
+</script></body></html>

@@ -136,6 +136,10 @@ export function procession(room,atlas,uniforms,reduced){
          airborne*=.27+.73*smoothstep(.13,.48,braid);
          float f=clamp(dot(surfaceNormal,vec3(-.5,.7,.55)),0.,1.);
          float finalLight=(.17+.83*pulse)*(.081+.225*f)+sparkle*.43*pulse;
+         // Ease the last sparkles off the eyes and the hands as the gold sets.
+         float face=smoothstep(11.43,11.85,destination.y)*(1.-smoothstep(13.08,13.34,destination.y));
+         float hand=smoothstep(1.42,1.93,destination.z)*(1.-smoothstep(10.31,10.6,destination.y));
+         finalLight*=1.-max(.79*face,.55*hand);
          float settle=smoothstep(.78,1.,t);
          float linger=1.-smoothstep(.01,.145,flow-landing);
          alpha=mix(idle*max(wallGrain,.37*lift),airborne,smoothstep(.0,.18,t));

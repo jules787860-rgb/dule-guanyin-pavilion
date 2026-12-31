@@ -85,8 +85,8 @@ export function outlines(){
 export async function model(name){
   const home=name==='pavilion'
   const film=name==='history'
-  const original=home||film?'pavilion.glb':'guanyin-r03.glb'
-  const file=home?homeFile:!film&&boot.phone?'guanyin-lite.glb':
+  const original=home||film?'pavilion.glb':'guanyin-r04.glb'
+  const file=home?homeFile:!film&&boot.phone?'guanyin-r04-lite.glb':
     original+(typeof DecompressionStream==='function'?'.gz':'')
   const loader=new T.Loader().setMeshoptDecoder(T.decoder)
   async function read(path){
