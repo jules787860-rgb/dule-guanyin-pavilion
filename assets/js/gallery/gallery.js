@@ -5,7 +5,7 @@ import {waterWords} from './water.js'
 import {reflection} from './reflection.js'
 import {atmosphere,lanternLight} from './air.js'
 
-import {circuit,browsing,stop} from './circuit.js'
+import {circuit,browsing,stop,center} from './circuit.js'
 import {stories} from './stories.js'
 import {ending,endWalk} from './ending.js'
 import {rotunda,threshold,endWalk as gaze} from './rotunda.js'
@@ -29,10 +29,17 @@ export function gallery(renderer,d,caisson){
        <div class="track" role="group" aria-label="前往长廊位置">${Array.from({length:8},(_,i)=>
          '<button data-bay="'+i+'" aria-label="前往'+nameOf(i+1)+'与'+nameOf(9+i)+'"><i></i></button>').join('')}</div>
        <button id="contemplate" hidden>${icon('expand')}静观</button>
+       <button id="viewPair" hidden>近观胁侍</button>
        <div class="gallery-instruction"><i></i></div>
        <button id="nearest">观画${next}</button>
      </div>
      <div class="gallery-cursor" hidden></div>
+   </div>
+   <div id="attendantStudy" hidden>
+     <div class="hud"><button id="leavePair">${back}仰观主像</button></div>
+     <div class="foot" role="group" aria-label="胁侍菩萨视角">
+       <button data-side="-1">西胁侍</button><button data-side="0">合观</button><button data-side="1">东胁侍</button>
+     </div>
    </div>
    <div id="study" hidden>
      <div class="hud"><div class="focus-name"><span></span><small>原始图版</small></div>
@@ -75,6 +82,52 @@ export function gallery(renderer,d,caisson){
      get(button).querySelector('.wide').textContent=word
      get(button).setAttribute('aria-label',word)
    }
+ }
+ // A voluntary detour from the final upward gaze. Leave the main scroll path intact.
+ const viewPair=get('viewPair'),pairStudy=get('attendantStudy')
+ let studyPair=false,pairMix=0,side=0,sideStart=0,sideGoal=0,turn=1,closeUp=0,startClose=0
+ let previewPair=new URLSearchParams(location.search).get('view')==='attendants'
+ function selectSide(value){
+   sideStart=side;startClose=closeUp;sideGoal=value;turn=0
+   for(const button of pairStudy.querySelectorAll('[data-side]')){
+     button.setAttribute('aria-pressed',String(Number(button.dataset.side)===value))
+   }
+ }
+ function visitPair(open){
+   previewPair=false
+   studyPair=open;pairStudy.hidden=!open
+   if(open){
+     wake()
+     d.target=d.dolly=gaze;d.guided=false
+     side=closeUp=0;selectSide(0)
+     route.hidden=true
+     get('leavePair').focus({preventScroll:true})
+   }else{
+     route.hidden=false
+     viewPair.focus({preventScroll:true})
+   }
+ }
+ viewPair.onclick=()=>visitPair(true)
+ get('leavePair').onclick=()=>visitPair(false)
+ for(const el of pairStudy.querySelectorAll('[data-side]'))el.onclick=()=>selectSide(+el.dataset.side)
+ function framePair(dt){
+   pairMix=clamp(pairMix+(studyPair?1:-1)*dt/(reduced?.01:1.28))
+   if(!pairMix)return
+   turn=clamp(turn+dt/(reduced?.01:1.03))
+   const phase=T.math.smoothstep(turn,0,1)
+   side=T.math.lerp(sideStart,sideGoal,phase)
+   closeUp=T.math.lerp(startClose,Math.abs(sideGoal),phase)
+   const t=T.math.smoothstep(pairMix,0,1),single=closeUp
+   const lerp=T.math.lerp,aspect=camera.aspect
+   const dist=lerp(10.6,5.72,single)
+   const span=lerp(Math.max(5.02,7.83/aspect),Math.max(4.57,2.06/aspect),single)
+   const lift=lerp(.051+.364*(1-T.math.smoothstep(aspect,.47,1.07)),.108,single)
+   camera.position.x=lerp(camera.position.x,1.56*side,t)
+   camera.position.y=lerp(camera.position.y,2.04,t)
+   camera.position.z=lerp(camera.position.z,center+dist,t)
+   camera.rotation.y=lerp(camera.rotation.y,(side>0?-.178:-.224)*side,t)
+   camera.rotation.x=lerp(camera.rotation.x,lift,t)
+   camera.fov=lerp(camera.fov,Math.min(104,360/Math.PI*Math.atan(span/(2*(dist-1.57)))),t)
  }
  const quiet=get('contemplate')
  let wakeTimer
@@ -227,6 +280,11 @@ export function gallery(renderer,d,caisson){
      if(e.key==='Escape')index(false)
      return !['Tab','Enter',' '].includes(e.key)
    }
+   if(studyPair){
+     if(e.key==='Escape')visitPair(false)
+     if(e.key==='ArrowLeft'||e.key==='ArrowRight')selectSide(clamp(sideGoal+(e.key==='ArrowLeft'?-1:1),-1,1))
+     return !['Tab','Enter',' '].includes(e.key)
+   }
    if(roomId||focus){
      if(e.key==='Escape')release()
      if(e.key==='ArrowLeft')cycle(-1)
@@ -259,6 +317,7 @@ export function gallery(renderer,d,caisson){
    if(finale?.active)return finale.wheel(px)
    if(!shown)return false
    if(!catalogue.hidden){catalogue.scrollTop+=px;return true}
+   if(studyPair)return true
    if(!focus&&!roomId)return false
    adjust(Math.exp(-px*.0016))
    return true
@@ -342,12 +401,15 @@ export function gallery(renderer,d,caisson){
    clock.value=reduced?0:now*.001
    const aspect=innerWidth/innerHeight
    const covered=finale.render(dt)
-   route.hidden=!!focus||!!roomId||finale.active
+   if(studyPair&&(d.dolly<gaze-.01||finale.active))visitPair(false)
+   route.hidden=!!focus||!!roomId||finale.active||studyPair
    if(finale.active&&hud.classList.contains('contemplating'))wake()
    if(covered)return
    const z=4.04-p*(length+.94)
    const idx=clamp(Math.floor((4.04-z)/bay),0,7)
    const stage=d.dolly>=gaze-.01?4:d.dolly>6.65?5:d.dolly>=6.13?3:d.dolly>threshold?2:d.dolly>threshold-.15?1:0
+   viewPair.hidden=stage!==4||!hall.hasPair()
+   if(previewPair&&!viewPair.hidden&&!finale.active&&d.target===gaze)visitPair(true)
    if(idx!==lastIndex||stage!==Number(route.dataset.stage)){
      lastIndex=idx
      route.dataset.stage=stage
@@ -413,6 +475,10 @@ export function gallery(renderer,d,caisson){
      zoom=T.math.damp(zoom,desired,9,dt)
      orbit.frame(camera,d.dolly,dt,roomId?mix:0,zoom,panX,panY,reduced)
    }
+   if(studyPair||pairMix>0){
+     if(d.dolly>=gaze-.01&&!finale.active)framePair(dt)
+     else pairMix=0
+   }
    // Keep the octagon framed until the three rotating registers have aligned.
    if(aspect<.8&&!focus){
      const hold=align*(1-T.math.smoothstep(d.dolly,5.2,5.69))
@@ -458,5 +524,5 @@ export function gallery(renderer,d,caisson){
    if(shown)draw(now,dt)
    return shown
  }
- return {key,wheel,render,get orbiting(){return shown&&inRoom()},get locked(){return !!roomId||!!focus||!catalogue.hidden||finale?.locked},get catalog(){return !catalogue.hidden}}
+ return {key,wheel,render,get orbiting(){return shown&&inRoom()},get locked(){return studyPair||!!roomId||!!focus||!catalogue.hidden||finale?.locked},get catalog(){return !catalogue.hidden}}
 }

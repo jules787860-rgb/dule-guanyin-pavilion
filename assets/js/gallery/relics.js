@@ -166,13 +166,15 @@ export function procession(room,atlas,uniforms,reduced){
  }
  return {
    sampleCount:count*walls.length,
-   bind(surface){
+   bind(surface,stride=1){
      const {position,normal}=surface.attributes
      // Stride across the seeded sample so each surface vertex is used exactly once.
      for(const [index,{grains}] of walls.entries()){
        const dest=grains.attributes.destination,dir=grains.attributes.surfaceNormal
        for(let i=0;i<count;i++){
-         const k=i*walls.length+index
+         const slot=i*walls.length+index
+         if(slot%stride)continue
+         const k=slot/stride
          dest.setXYZ(i,position.getX(k),position.getY(k),position.getZ(k))
          dir.setXYZ(i,normal.getX(k),normal.getY(k),normal.getZ(k))
        }

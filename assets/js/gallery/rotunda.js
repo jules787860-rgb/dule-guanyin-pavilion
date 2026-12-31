@@ -294,15 +294,33 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
  const murals=procession(room,atlas,uniforms,reduced)
  backlight(room,uniforms)
  incense(room,uniforms)
+ // Reserve a dispersed share of the existing grains for both attendants.
+ // The main image can finish independently on a slow connection.
+ const stride=13
+ let pairSurface=null,pairReady=false,pairLoading=false,pairRetry=0
+ function bindPair(){
+   if(!ready||!pairSurface)return
+   murals.bind(pairSurface,stride)
+   pairSurface=null;pairReady=true
+ }
  let ready=false,loading=false,retryAt=0,attempts=0
  function frame(walk,camera,d,focus,id,mix,hover,dt){
    if(walk>1.45&&!loading&&!ready&&attempts<3&&performance.now()>retryAt){
      attempts++
      loading=true
-     figure(room,uniforms,murals.sampleCount).then(surface=>{murals.bind(surface);ready=true}).catch(err=>{
+     figure(room,uniforms,murals.sampleCount).then(surface=>{murals.bind(surface);ready=true;bindPair()}).catch(err=>{
        console.warn('造像加载失败',err)
        retryAt=performance.now()+15000
        loading=false
+     })
+   }
+   if(walk>1.45&&!pairLoading&&performance.now()>pairRetry){
+     pairLoading=true
+     figure(room,uniforms,Math.ceil(murals.sampleCount/stride),true).then(surface=>{
+       pairSurface=surface;bindPair()
+     }).catch(error=>{
+       console.warn('胁侍载入失败',error)
+       pairLoading=false;pairRetry=performance.now()+15000
      })
    }
    room.visible=walk>4.85&&!focus
@@ -312,7 +330,7 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
      return
    }
    const u=(walk-threshold)/(endWalk-threshold)
-   const lift=smooth(u,.72,1),tilt=smooth(walk,7.05,8.23)
+   const lift=smooth(u,.72,1),tilt=smooth(walk,7.28,8.23)
    const mobile=camera.aspect<.85
    const approach=smooth(walk,5.27,6.13)
    const distance=T.math.lerp(24.74-7.18*(walk-threshold),10.64,approach)-1.98*smooth(walk,6.76,8.25)
@@ -323,6 +341,10 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
    camera.rotation.y*=1-smooth(u,0,.26)
    camera.fov=T.math.lerp(camera.fov,mobile?81:65,approach)
    camera.fov=T.math.lerp(camera.fov,mobile?74:46,tilt)
+   // Keep both raised palms within a narrow viewport during the lower reveal.
+   const lower=smooth(walk,6.62,7.42)*(1-smooth(walk,7.6,8.16))
+   const fit=360/Math.PI*Math.atan(3.71/(camera.aspect*(distance-1.74)))
+   camera.fov+=Math.max(0,Math.min(107,fit)-camera.fov)*lower
    uniforms.inspect.value=id?mix:0
    // A near-linear middle avoids the speed surge from nesting smoothsteps.
    // Ease only the ends and limit catch-up after a slow model download.
@@ -334,6 +356,7 @@ export function rotunda(scene,clock,renderer,atlas,reduced){
    uniforms.density.value=renderer.domElement.height/85
    murals.tick(id,mix,hover,dt,d)
  }
+ frame.hasPair=()=>pairReady&&uniforms.flow.value>.72
  frame.sharpen=atlas.sharpen
  return frame
 }

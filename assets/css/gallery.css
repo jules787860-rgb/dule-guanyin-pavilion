@@ -107,3 +107,8 @@
  #gallery .round-view .hint-zoom{display:block!important;left:0;right:0;text-align:center;bottom:calc(4vh + 48px);font-size:0}
  #gallery .round-view .hint-zoom:before{content:"双指缩放　·　拖动细看";font-size:12px}
 }
+
+#gallery #viewPair{position:absolute;left:50%;transform:translateX(-50%)}
+#attendantStudy .foot{justify-content:center;gap:clamp(18px,4vw,60px)}
+#gallery #attendantStudy [aria-pressed=true]{color:#ffda93;text-decoration:underline;text-underline-offset:.65em;text-decoration-thickness:1px}
+@media(max-width:370px){#gallery #route[data-stage="4"] button{letter-spacing:.05em;font-size:12px;gap:3px}}

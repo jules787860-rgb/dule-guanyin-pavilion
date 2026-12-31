@@ -4,7 +4,7 @@ import {Z as Geometry,W as Attribute} from '../module-core-2.js'
 
 // Uniform samples on the triangulated surface, with extra density on the face.
 // Deterministic sampling keeps the same gold grains when walking backwards.
-function sample(g,count){
+function sample(g,count,pair){
  const pos=g.attributes.position,n=g.attributes.normal,ix=g.index.array
  const a=new T.Vec3(),b=a.clone(),c=a.clone()
  const area=new Float32Array(ix.length/3)
@@ -14,7 +14,7 @@ function sample(g,count){
    a.fromBufferAttribute(pos,ix[i]);b.fromBufferAttribute(pos,ix[i+1]);c.fromBufferAttribute(pos,ix[i+2])
    // Sample the main face and smaller crown faces separately.
    const hand=a.z>1.15 && ((a.x<-.43&&a.y>8.9&&a.y<10.36)||(a.x>.8&&a.y>5.73&&a.y<7.4))
-   const weight=a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.87 ? 2.1 : hand ? 1.58 : 1
+   const weight=pair?(a.y>2.53?1.83:1):a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.87 ? 2.1 : hand ? 1.58 : 1
    sum+=b.sub(a).cross(c.sub(a)).length()*weight
    area[i/3]=sum
  }
@@ -72,10 +72,10 @@ export function statueGeometry(scene){
  return g
 }
 
-export async function figure(room,uniforms,count){
- const g=statueGeometry(await loadModel('guanyin'))
+export async function figure(room,uniforms,count,pair=false){
+ const g=statueGeometry(await loadModel(pair?'attendants':'guanyin'))
  const body=new T.Mesh(g,new T.Shader({
-   uniforms,side:T.twoSides,
+   uniforms:{...uniforms,attendant:{value:pair?1:0}},side:T.twoSides,
    vertexShader:`
     attribute vec4 color;
     varying vec3 p,n,eye;
@@ -86,10 +86,11 @@ export async function figure(room,uniforms,count){
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`,
    fragmentShader:shared+`
+    uniform float attendant;
     varying vec3 p,n,eye;
     varying float ao,inlay;
     void main(){
-      float grain=seed(floor(p*245.));
+      float grain=seed(floor(p*mix(245.,530.,attendant)));
       float stage=flow-front(p);
       if(stage<.025+.12*grain)discard;
       vec3 N=normalize(n),V=normalize(eye);
@@ -105,7 +106,7 @@ export async function figure(room,uniforms,count){
       float lowered=smoothstep(.81,1.07,p.x)*smoothstep(.83,1.19,p.z)*smoothstep(5.55,5.87,p.y)*(1.-smoothstep(7.14,7.64,p.y));
       float hands=max(raised,lowered);
       float crown=smoothstep(13.04,13.38,p.y);
-      float skin=max(max(face,hands),.52*crown);
+      float skin=max(max(max(face,hands),.52*crown),attendant*smoothstep(2.45,2.63,p.y));
       float shade=mix(.21+.79*sqrt(ao),.115+.885*pow(max(.0,ao),.76),skin);
       vec3 c=vec3(.164,.072,.034)+vec3(.845,.626,.328)*key+vec3(.375,.217,.1)*fill;
       float reflected=max(0.,dot(N,normalize(vec3(.43,-.68,.98))));
@@ -113,6 +114,7 @@ export async function figure(room,uniforms,count){
       c+=vec3(.36,.238,.127)*reflected*(.21+.79*skin)*(1.-key);
       c+=vec3(.185,.121,.061)*bounce*(face+.47*crown);
       c+=vec3(.15,.107,.071)*hands*max(0.,dot(N,normalize(vec3(.54,-.47,1.))));
+      c+=attendant*(.12+.18*max(N.z,0.))*vec3(1.,.66,.38)*(1.-key);
       c*=shade*mix(.933+.131*grain,.984+.031*grain,skin);
       // R07 stores the pale inlay in the red-blue difference. It follows the lids throughout assembly.
       c=mix(c,vec3(.96,.776,.5),.46*inlay);
@@ -127,5 +129,5 @@ export async function figure(room,uniforms,count){
  body.position.y=.86
  room.add(body)
  // Keep the same vertices from their wall of origin to their permanent resting place.
- return sample(g,count)
+ return sample(g,count,pair)
 }
