@@ -15,14 +15,15 @@ aside{top:50%;transform:translateY(-44%)}button:focus-visible{outline:2px solid 
 @media(max-height:630px) and (min-width:781px){aside{top:55%;gap:3px;transform:translateY(-50%);max-height:70vh;overflow-y:auto}aside button{padding:5px 11px}}
 @media(min-width:781px){aside{max-height:75vh;overflow:auto;top:55%;transform:translateY(-50%)}}
 @media(min-width:781px) and (max-height:795px){aside button{padding-block:7px}}
+@media(max-width:440px){nav{gap:3px;max-width:93%}nav button{white-space:nowrap;padding-inline:7px}#angle{width:92px}}
 </style><body>
 <header><small>独乐寺　／　观音阁</small><h1>十一面观音</h1><p>照片校形　·　<span id="edition">第八稿</span><br>正面、侧面与仰视</p></header>
 <nav><button id=old aria-pressed="false">第七稿</button><button id=new class=on aria-pressed="true">第八稿</button><button id=gold>鎏金</button><select id="angle" hidden aria-label="近观角度"></select></nav>
 <aside><button id=face class=on>面部</button><button id=oblique>左前</button><button id=reverse>右前</button><button id=right>举手</button><button id=left>垂手</button><button id=crown>头冠</button><button id=pair>胁侍</button><button id=front>全身</button><button id=bust>半身</button><button id=side>侧面</button><button id=up>仰视</button><button id=reset>复位</button></aside>
-<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=35">进入圆厅　→</a><div id=msg>正在载入造像</div>
+<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=36">进入圆厅　→</a><div id=msg>正在载入造像</div>
 <script type=module>
 import * as T from './assets/js/entrance-core.js'
-import {download} from './assets/js/resources.js?v=35'
+import {download} from './assets/js/resources.js?v=36'
 import {statueGeometry} from './assets/js/gallery/figure.js?v=35'
 
 const $=id=>document.getElementById(id)
@@ -56,7 +57,8 @@ void main(){
 const phone=navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)||
  (matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<720&&!/Windows NT|iPad/.test(navigator.userAgent))
 async function read(old,pair=false){
- const path='assets/misc/'+(pair?(phone?'attendants-v1-lite':'attendants-v1'):old?(phone?'guanyin-r07-lite':'guanyin-r07'):(phone?'guanyin-r08-lite':'guanyin-r08'))+'.glb'
+ const name=pair?(old?'attendants-v1':'attendants-v2'):(old?'guanyin-r07':'guanyin-r08')
+ const path='assets/misc/'+name+(phone?'-lite':'')+'.glb'
  let bytes
  if(!phone&&typeof DecompressionStream==='function'){
    try{
@@ -71,31 +73,41 @@ async function read(old,pair=false){
  scene.add(result)
  return result
 }
-let current,attendants,loadingPair,loadingMain
+// Cache and remember the selected edition independently for the main image and pair.
+const sets={
+ main:{editions:['第八稿','第七稿'],index:0,meshes:[],requests:[]},
+ pair:{editions:['第二稿','第一稿'],index:0,meshes:[],requests:[]}
+}
+function selected(){return mode==='pair'?sets.pair:sets.main}
 function display(){
- const paired=mode==='pair', old=$('old').classList.contains('on')
- $('old').hidden=$('new').hidden=paired
- $('edition').textContent=paired?'双胁侍':old?'第七稿':'第八稿'
- document.querySelector('h1').textContent=paired?({'west':'西胁侍菩萨','east':'东胁侍菩萨'}[$('angle').value]||'东西胁侍菩萨'):'十一面观音'
- $('note').href=paired?'./?scene=ending&view=attendants&rev=35':'./?scene=guanyin&rev=35'
- if(prior)prior.visible=!paired&&old
- if(current)current.visible=!paired&&!old
- if(attendants)attendants.visible=paired
- $('msg').hidden=!!(paired?attendants:current)
+ const set=selected(),paired=set===sets.pair,angle=$('angle').value
+ for(const group of Object.values(sets)){
+   group.meshes.forEach((mesh,i)=>mesh.visible=set===group&&set.index===i)
+ }
+ for(const [i,id] of ['new','old'].entries()){
+   $(id).textContent=set.editions[i]
+   $(id).classList.toggle('on',set.index===i)
+   $(id).setAttribute('aria-pressed',String(set.index===i))
+ }
+ $('edition').textContent=set.editions[set.index]
+ document.querySelector('h1').textContent=paired?(angle.startsWith('west')?'西胁侍菩萨':angle.startsWith('east')?'东胁侍菩萨':'东西胁侍菩萨'):'十一面观音'
+ $('note').href=paired?'./?scene=ending&view=attendants&rev=36':'./?scene=guanyin&rev=36'
+ $('msg').hidden=!!set.meshes[set.index]
+ draw()
 }
 async function ensure(){
- const paired=mode==='pair'
+ const set=selected(),i=set.index
+ $('msg').textContent='正在载入造像'
+ if(set.meshes[i]){display();return}
  display()
  try{
-   if(paired)attendants=await (loadingPair??=read(false,true))
-   else current=await (loadingMain??=read(false))
-   display();draw()
+   set.meshes[i]=await (set.requests[i]??=read(i===1,set===sets.pair))
+   display()
  }catch(e){
-   if(paired)loadingPair=null;else loadingMain=null
-   if(paired===(mode==='pair'))$('msg').textContent='造像载入失败，请再次选择'
+   set.requests[i]=null
+   if(set===selected()&&set.index===i)$('msg').textContent='载入失败，请点选稿次重试'
  }
 }
-let prior
 let mode='face',a=0,b=0,z=1,x=0,y=0,h=0,cam
 function draw(){
  const aspect=innerWidth/innerHeight,small=innerWidth<=780
@@ -104,7 +116,10 @@ function draw(){
  // In the isolated comparison, bring the two studies side by side.
  const compare=mode==='pair'&&$('angle').value==='front'
  mat.uniforms.spacing.value=compare?1.35:0
- const height=compare?Math.max(4.47,5.45/aspect)/z:h/z*(small?1.48:1)*Math.max(1,(mode==='face'?.585:.54)/aspect)
+ const detail=mode==='pair'&&$('angle').value.endsWith('Hands')
+ const height=compare?Math.max(4.47,5.45/aspect)/z:
+  detail?Math.max(small?2.4:h,1.93/aspect)/z:
+  h/z*(small?1.48:1)*Math.max(1,(mode==='face'?.585:.54)/aspect)
  Object.assign(flat,{left:-height*aspect/2,right:height*aspect/2,top:height/2,bottom:-height/2,near:.01,far:130})
  pers.aspect=aspect;pers.fov=Math.min(96,(small?65:43)/z)
  if(cam===pers)center.z=1
@@ -115,7 +130,8 @@ function draw(){
 
 // Fixed viewpoints allow a same-angle comparison of both meshes.
 const views={
- pair:{front:['并列对照',0,.025],west:['西胁侍',.48,-.06],east:['东胁侍',-.53,-.06]},
+ pair:{front:['并列对照',0,.025],west:['西胁侍',.48,-.06],westFace:['西 · 面部',.39,-.09],westHands:['西 · 手势',.26,-.04],westRobe:['西 · 衣纹',.57,0],
+       east:['东胁侍',-.53,-.06],eastFace:['东 · 面部',-.39,-.09],eastHands:['东 · 手势',-.69,-.02],eastRobe:['东 · 衣纹',-.45,0]},
  face:{front:['正面',0,0],gallery:['回廊斜视',.79,-.14],opposite:['对侧斜视',-.76,-.10],low:['下方仰视',0,-.61]},
  left:{front:['正面',0,0],palm:['斜看掌心',.44,-.42],inner:['内侧仰视',-.39,-.76],outer:['外侧仰视',.74,-.75],side:['指尖侧影',1.12,-.22]}
 }
@@ -132,7 +148,13 @@ function preset(v,angle='front'){
   picker.replaceChildren(...Object.entries(choices).map(([k,[label]])=>new Option(label,k)))
   picker.value=angle
   ;[,a,b]=choices[angle]
-  if(mode==='pair'&&angle!=='front')x=angle==='east'?2.46:-2.55
+  if(mode==='pair'&&angle!=='front'){
+    const east=angle.startsWith('east')
+    x=east?2.46:-2.55
+    if(angle.endsWith('Face'))[x,y,h]=[east?2.365:-2.69,2.818,1.063]
+    if(angle.endsWith('Hands'))[x,y,h]=[east?2.10:-2.26,2.02,1.53]
+    if(angle.endsWith('Robe'))[x,y,h]=[east?2.44:-2.56,1.04,2.36]
+  }
  }
  const hash=v+(choices&&angle!=='front'?'-'+angle:'')
  if(location.hash.slice(1)!==hash)history.replaceState(null,'','#'+hash)
@@ -142,25 +164,8 @@ function preset(v,angle='front'){
  }
  ensure()
 }
-async function which(old){
- if(old&&!prior){
-   $('old').disabled=$('new').disabled=true
-   $('old').textContent='载入中'
-   try{prior=await read(true)}
-   catch{$('old').textContent='重试第七稿';return}
-   finally{$('old').disabled=$('new').disabled=false}
-   $('old').textContent='第七稿'
- }
- $('old').setAttribute('aria-pressed',String(old))
- $('new').setAttribute('aria-pressed',String(!old))
- $('edition').textContent=old?'第七稿':'第八稿'
-
- $('old').classList.toggle('on',old)
- $('new').classList.toggle('on',!old)
- display()
- draw()
-}
-$('old').onclick=()=>which(true);$('new').onclick=()=>which(false)
+$('old').onclick=()=>{selected().index=1;ensure()}
+$('new').onclick=()=>{selected().index=0;ensure()}
 $('gold').onclick=()=>{mat.uniforms.gold.value=Number($('gold').classList.toggle('on'));draw()}
 $('angle').onchange=()=>preset(mode,$('angle').value)
 for(const e of document.querySelectorAll('aside button'))e.onclick=()=>preset(e.id==='reset'?mode:e.id)
