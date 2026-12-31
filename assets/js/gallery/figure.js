@@ -12,9 +12,9 @@ function sample(g,count){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(let i=0;i<ix.length;i+=3){
    a.fromBufferAttribute(pos,ix[i]);b.fromBufferAttribute(pos,ix[i+1]);c.fromBufferAttribute(pos,ix[i+2])
-   // R04 is measured from the lotus base. Sample the main face and smaller crown faces separately.
-   const hand=a.z>1.4 && ((a.x<-.43&&a.y>8.9&&a.y<10.36)||(a.x>.8&&a.y>5.73&&a.y<7.4))
-   const weight=a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.94 ? 2.1 : hand ? 1.58 : 1
+   // Sample the main face and smaller crown faces separately.
+   const hand=a.z>1.15 && ((a.x<-.43&&a.y>8.9&&a.y<10.36)||(a.x>.8&&a.y>5.73&&a.y<7.4))
+   const weight=a.z<-.7 ? .14 : a.y>13.15&&a.z>.42 ? 3.4 : a.y>11.53&&a.z>.87 ? 2.1 : hand ? 1.58 : 1
    sum+=b.sub(a).cross(c.sub(a)).length()*weight
    area[i/3]=sum
  }
@@ -40,7 +40,7 @@ function sample(g,count){
 // The front follows the low hem first, then the folds, hands and crown.
 export const arrivalFront=`
  float front(vec3 p){
-   float h=clamp(p.y/15.2912,0.,1.);
+   float h=clamp(p.y/15.25,0.,1.);
    return .397+.388*h+.016*sin(2.4*p.y+1.35*p.x)+.012*cos(2.*p.z-1.44*p.x);
  }`
 const shared=`
@@ -53,15 +53,7 @@ const shared=`
  }
 
 `
-// 1-1 section, A-sec2 / etqbx, outlines 67B and 67D–67F.
-// Horizontal profile midpoints move south by about 1.1 m from the skirt
-// at 1.5 m to the head at 12.6 m. R04 already includes part of that lean.
-// Add only the residual in depth, keeping the 5-5 elevation and lotus fixed.
-export function inclination(y){
- const t=Math.min(1,Math.max(0,(y-1.1)/6.7))
- const u=Math.min(1,Math.max(0,(y-11.7)/3.6))
- return .47*t*t*(3-2*t)+.105*u*u*(3-2*u)
-}
+// The photo study includes the complete pose in the mesh.
 export function statueGeometry(scene){
  scene.updateMatrixWorld(true)
  let model
@@ -73,13 +65,6 @@ export function statueGeometry(scene){
  for(let i=0;i<positions.length/3;i++){
    v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(model.matrixWorld).toArray(positions,3*i)
    v.fromBufferAttribute(g.attributes.normal,i).transformDirection(model.matrixWorld).toArray(normals,3*i)
- }
- for(let i=0;i<positions.length;i+=3){
-   const y=positions[i+1],slope=(inclination(y+.005)-inclination(y-.005))/.01
-   positions[i+2]+=inclination(y)
-   v.fromArray(normals,i)
-   v.y-=slope*v.z
-   v.normalize().toArray(normals,i)
  }
  g.setAttribute('position',new Attribute(positions,3))
  g.setAttribute('normal',new Attribute(normals,3))
