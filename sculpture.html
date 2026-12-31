@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>十一面观音 · 造像近观 05</title>
+<!DOCTYPE html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>十一面观音 · 造像近观 06</title>
 <meta name="robots" content="noindex,nofollow"><link rel="icon" href="assets/guanyin/mark.svg">
 <style>
 *{box-sizing:border-box}body{height:100dvh;margin:0;background:radial-gradient(ellipse at 49% 34%,#423b32 0,#231f1c 37%,#151515 68%,#101112);color:#f9eccf;font:14px "Songti SC","STSong",serif;overflow:hidden}canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer,aside,nav{position:fixed;z-index:2}header{left:4%;top:6%;pointer-events:none}small{color:#c4a577;letter-spacing:.26em;font:12px system-ui}h1{font-size:clamp(25px,3.1vw,51px);letter-spacing:.13em;font-weight:400;margin:18px 0}p{color:#c1b39e;font-size:13px;line-height:2;letter-spacing:.08em}nav{display:flex;right:4%;top:6%;gap:5px}button{color:#d3c4ae;font:inherit;letter-spacing:.09em;padding:11px 16px;background:#191815ad;border:1px solid #ceaf742e;cursor:pointer;border-radius:3px;transition:border-color .16s}button:hover{color:white;border-color:#bb9860}button.on{background:#e4cb9e;color:#322619;border-color:#e4cb9e}aside{right:4%;top:39%;display:grid;gap:7px}footer{left:4%;bottom:5%;font:12px system-ui;letter-spacing:.09em;color:#a99e8f;pointer-events:none}#note{z-index:3;text-decoration:none;position:fixed;bottom:5%;right:4%;color:#c9aa75;font:12px system-ui}#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
@@ -9,14 +9,14 @@ aside{top:50%;transform:translateY(-44%)}button:focus-visible{outline:2px solid 
  nav{top:clamp(78px,11vh,102px)}
 }
 </style><body>
-<header><small>独乐寺　／　观音阁</small><h1>十一面观音</h1><p>照片校形　·　<span id="edition">第五稿</span><br>正面、侧面与仰视</p></header>
-<nav><button id=old aria-pressed="false">第四稿</button><button id=new class=on aria-pressed="true">第五稿</button><button id=gold>鎏金</button></nav>
+<header><small>独乐寺　／　观音阁</small><h1>十一面观音</h1><p>照片校形　·　<span id="edition">第六稿</span><br>正面、侧面与仰视</p></header>
+<nav><button id=old aria-pressed="false">第五稿</button><button id=new class=on aria-pressed="true">第六稿</button><button id=gold>鎏金</button></nav>
 <aside><button id=face class=on>面部</button><button id=oblique>左前</button><button id=reverse>右前</button><button id=right>举手</button><button id=left>垂手</button><button id=crown>头冠</button><button id=front>全身</button><button id=bust>半身</button><button id=side>侧面</button><button id=up>仰视</button><button id=reset>复位</button></aside>
-<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=31">进入圆厅　→</a><div id=msg>正在载入造像</div>
+<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=32">进入圆厅　→</a><div id=msg>正在载入造像</div>
 <script type=module>
 import * as T from './assets/js/entrance-core.js'
-import {download} from './assets/js/resources.js?v=31'
-import {statueGeometry} from './assets/js/gallery/figure.js?v=31'
+import {download} from './assets/js/resources.js?v=32'
+import {statueGeometry} from './assets/js/gallery/figure.js?v=32'
 
 const $=id=>document.getElementById(id)
 const r=new T.Renderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -47,25 +47,8 @@ void main(){
  gl_FragColor=vec4(col*(.974+.05*grit),1.);}`})
 const phone=navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)||
  (matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<720&&!/Windows NT|iPad/.test(navigator.userAgent))
-// Reproduce the previous edition only when explicitly selected.
-function legacyOffset(y){
- const t=Math.min(1,Math.max(0,(y-1.1)/6.7))
- const u=Math.min(1,Math.max(0,(y-11.7)/3.6))
- return .47*t*t*(3-2*t)+.105*u*u*(3-2*u)
-}
-function showLegacyPose(g){
- const positions=g.attributes.position.array,normals=g.attributes.normal.array,v=new T.Vec3()
- for(let i=0;i<positions.length;i+=3){
-   const y=positions[i+1],slope=(legacyOffset(y+.005)-legacyOffset(y-.005))/.01
-   positions[i+2]+=legacyOffset(y)
-   v.fromArray(normals,i)
-   v.y-=slope*v.z
-   v.normalize().toArray(normals,i)
- }
- g.computeBoundingSphere()
-}
 async function read(old){
- const path='assets/misc/'+(old?(phone?'guanyin-r04-lite':'guanyin-r04'):(phone?'guanyin-r05-lite':'guanyin-r05'))+'.glb'
+ const path='assets/misc/'+(old?(phone?'guanyin-r05-lite':'guanyin-r05'):(phone?'guanyin-r06-lite':'guanyin-r06'))+'.glb'
  let bytes
  if(!phone&&typeof DecompressionStream==='function'){
    try{
@@ -76,7 +59,6 @@ async function read(old){
  if(!bytes)bytes=await download(path,null)
  const {scene:group}=await new T.Loader().setMeshoptDecoder(T.decoder).parseAsync(bytes,'assets/misc/')
  const result=new T.Mesh(statueGeometry(group),mat)
- if(old)showLegacyPose(result.geometry)
  scene.add(result)
  return result
 }
@@ -86,7 +68,6 @@ let mode='face',a=0,b=0,z=1,x=0,y=0,h=0,cam
 function draw(){
  const aspect=innerWidth/innerHeight,small=innerWidth<=780
  let center=new T.Vec3(x,y,({oblique:.67,reverse:.67,face:.95,crown:.62,right:2,left:1.33})[mode]||0)
- if(!current.visible)center.z+=legacyOffset(y)
  cam=mode==='up'?pers:flat
  const height=h/z*(small?1.48:1)*Math.max(1,(mode==='face'?.585:.54)/aspect)
  Object.assign(flat,{left:-height*aspect/2,right:height*aspect/2,top:height/2,bottom:-height/2,near:.01,far:130})
@@ -114,13 +95,13 @@ async function which(old){
    $('old').disabled=$('new').disabled=true
    $('old').textContent='载入中'
    try{prior=await read(true)}
-   catch{$('old').textContent='重试第四稿';return}
+   catch{$('old').textContent='重试第五稿';return}
    finally{$('old').disabled=$('new').disabled=false}
-   $('old').textContent='第四稿'
+   $('old').textContent='第五稿'
  }
  $('old').setAttribute('aria-pressed',String(old))
  $('new').setAttribute('aria-pressed',String(!old))
- $('edition').textContent=old?'第四稿':'第五稿'
+ $('edition').textContent=old?'第五稿':'第六稿'
  if(prior)prior.visible=old
  current.visible=!old
  $('old').classList.toggle('on',old)

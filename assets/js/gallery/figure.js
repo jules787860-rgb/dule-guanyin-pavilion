@@ -101,19 +101,23 @@ export async function figure(room,uniforms,count){
       float fill=max(0.,dot(normalize(vec3(.83,.32,-.22)),N));
       // Broader light on the clay planes, narrower reflections on the jewellery.
       float face=smoothstep(11.33,11.75,p.y)*(1.-smoothstep(13.03,13.3,p.y));
-      float hands=smoothstep(1.41,1.89,p.z)*(1.-smoothstep(10.32,10.61,p.y))*smoothstep(5.64,5.97,p.y);
-      float skin=max(face,hands);
+      float raised=smoothstep(1.42,1.82,p.z)*smoothstep(8.48,9.04,p.y)*(1.-smoothstep(10.32,10.61,p.y));
+      float lowered=smoothstep(.81,1.07,p.x)*smoothstep(.83,1.19,p.z)*smoothstep(5.55,5.87,p.y)*(1.-smoothstep(7.14,7.64,p.y));
+      float hands=max(raised,lowered);
+      float crown=smoothstep(13.04,13.38,p.y);
+      float skin=max(max(face,hands),.52*crown);
       float shade=mix(.21+.79*sqrt(ao),.115+.885*pow(max(.0,ao),.76),skin);
       vec3 c=vec3(.164,.072,.034)+vec3(.845,.626,.328)*key+vec3(.375,.217,.1)*fill;
       float reflected=max(0.,dot(N,normalize(vec3(.43,-.68,.98))));
       float bounce=max(0.,dot(N,normalize(vec3(-.37,-.13,1.))));
       c+=vec3(.36,.238,.127)*reflected*(.21+.79*skin)*(1.-key);
-      c+=vec3(.185,.121,.061)*bounce*face;
+      c+=vec3(.185,.121,.061)*bounce*(face+.47*crown);
+      c+=vec3(.15,.107,.071)*hands*max(0.,dot(N,normalize(vec3(.54,-.47,1.))));
       c*=shade*mix(.933+.131*grain,.984+.031*grain,skin);
       float polished=mix(.41,.205,skin);
       c+=vec3(1.,.824,.51)*(polished*sheen*shade+mix(.424,.22,skin)*rim*(.45+.55*ao));
       float rear=max(0.,dot(N,normalize(vec3(-p.x,13.5-p.y,-3.8))));
-      c+=vec3(1.,.561,.154)*(.55*rear+.067)*rim*smoothstep(.45,.95,formation);
+      c+=vec3(1.,.561,.154)*(.55*rear+.067)*(1.-.38*skin)*rim*smoothstep(.45,.95,formation);
       c+=vec3(.78,.42,.13)*(.14+.86*grain)*(1.-smoothstep(.025,.155,stage));
       gl_FragColor=vec4(c,1.);
     }`
