@@ -114,14 +114,19 @@ export async function figure(room,uniforms,count,pair=false){
       c+=vec3(.36,.238,.127)*reflected*(.21+.79*skin)*(1.-key);
       c+=vec3(.185,.121,.061)*bounce*(face+.47*crown);
       c+=vec3(.15,.107,.071)*hands*max(0.,dot(N,normalize(vec3(.54,-.47,1.))));
-      c+=attendant*(.12+.18*max(N.z,0.))*vec3(1.,.66,.38)*(1.-key);
+      // The side figures share the same light as the central robe.
+      // Face the bounce toward the aisle and leave the outer sleeves in shadow.
+      float inner=max(0.,dot(normalize(vec3(-sign(p.x),.35,.83)),N));
+      c+=attendant*(.046+.104*inner)*vec3(1.,.74,.46)*(1.-key);
       c*=shade*mix(.933+.131*grain,.984+.031*grain,skin);
       // R07 stores the pale inlay in the red-blue difference. It follows the lids throughout assembly.
       c=mix(c,vec3(.96,.776,.5),.46*inlay);
-      float polished=mix(.41,.205,skin);
-      c+=vec3(1.,.824,.51)*(polished*sheen*shade+mix(.424,.22,skin)*rim*(.45+.55*ao));
+      float polished=mix(.41,.205,skin)*(1.-.52*attendant);
+      c+=vec3(1.,.824,.51)*(polished*sheen*shade+mix(.424,.22,skin)*(1.-.47*attendant)*rim*(.45+.55*ao));
       float rear=max(0.,dot(N,normalize(vec3(-p.x,13.5-p.y,-3.8))));
-      c+=vec3(1.,.561,.154)*(.55*rear+.067)*(1.-.38*skin)*rim*smoothstep(.45,.95,formation);
+      c+=vec3(1.,.561,.154)*(.55*rear+.067)*(1.-.61*attendant)*(1.-.38*skin)*rim*smoothstep(.45,.95,formation);
+      // Mute highlights near the floor where the lower robes turn under.
+      c*=1.-attendant*(.063+.29*(1.-smoothstep(.0,.42,p.y)));
       c+=vec3(.78,.42,.13)*(.14+.86*grain)*(1.-smoothstep(.025,.155,stage));
       gl_FragColor=vec4(c,1.);
     }`

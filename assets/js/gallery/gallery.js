@@ -119,15 +119,15 @@ export function gallery(renderer,d,caisson){
    closeUp=T.math.lerp(startClose,Math.abs(sideGoal),phase)
    const t=T.math.smoothstep(pairMix,0,1),single=closeUp
    const lerp=T.math.lerp,aspect=camera.aspect
-   const dist=lerp(10.6,5.72,single)
-   const span=lerp(Math.max(5.02,7.83/aspect),Math.max(4.57,2.06/aspect),single)
+   const dist=lerp(11.15,5.83,single)
+   const span=lerp(Math.max(5.45,8.24/aspect),Math.max(4.57,2.06/aspect),single)
    const lift=lerp(.051+.364*(1-T.math.smoothstep(aspect,.47,1.07)),.108,single)
-   camera.position.x=lerp(camera.position.x,1.56*side,t)
+   camera.position.x=lerp(camera.position.x,.88*side,t)
    camera.position.y=lerp(camera.position.y,2.04,t)
    camera.position.z=lerp(camera.position.z,center+dist,t)
-   camera.rotation.y=lerp(camera.rotation.y,(side>0?-.178:-.224)*side,t)
+   camera.rotation.y=lerp(camera.rotation.y,(side>0?-.338:-.349)*side,t)
    camera.rotation.x=lerp(camera.rotation.x,lift,t)
-   camera.fov=lerp(camera.fov,Math.min(104,360/Math.PI*Math.atan(span/(2*(dist-1.57)))),t)
+   camera.fov=lerp(camera.fov,Math.min(104,360/Math.PI*Math.atan(span/(2*(dist-1.29)))),t)
  }
  const quiet=get('contemplate')
  let wakeTimer

@@ -20,11 +20,11 @@ aside{top:50%;transform:translateY(-44%)}button:focus-visible{outline:2px solid 
 <header><small>独乐寺　／　观音阁</small><h1>十一面观音</h1><p>照片校形　·　<span id="edition">第八稿</span><br>正面、侧面与仰视</p></header>
 <nav><button id=old aria-pressed="false">第七稿</button><button id=new class=on aria-pressed="true">第八稿</button><button id=gold>鎏金</button><select id="angle" hidden aria-label="近观角度"></select></nav>
 <aside><button id=face class=on>面部</button><button id=oblique>左前</button><button id=reverse>右前</button><button id=right>举手</button><button id=left>垂手</button><button id=crown>头冠</button><button id=pair>胁侍</button><button id=front>全身</button><button id=bust>半身</button><button id=side>侧面</button><button id=up>仰视</button><button id=reset>复位</button></aside>
-<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=36">进入圆厅　→</a><div id=msg>正在载入造像</div>
+<footer>拖动旋转　·　滚轮或双指缩放　·　双击复位</footer><a id=note href="./?scene=guanyin&amp;rev=37">进入圆厅　→</a><div id=msg>正在载入造像</div>
 <script type=module>
 import * as T from './assets/js/entrance-core.js'
-import {download} from './assets/js/resources.js?v=36'
-import {statueGeometry} from './assets/js/gallery/figure.js?v=35'
+import {download} from './assets/js/resources.js?v=37'
+import {statueGeometry} from './assets/js/gallery/figure.js?v=37'
 
 const $=id=>document.getElementById(id)
 const r=new T.Renderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -57,7 +57,7 @@ void main(){
 const phone=navigator.userAgentData?.mobile||/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)||
  (matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<720&&!/Windows NT|iPad/.test(navigator.userAgent))
 async function read(old,pair=false){
- const name=pair?(old?'attendants-v1':'attendants-v2'):(old?'guanyin-r07':'guanyin-r08')
+ const name=pair?(old?'attendants-v2':'attendants-v3'):(old?'guanyin-r07':'guanyin-r08')
  const path='assets/misc/'+name+(phone?'-lite':'')+'.glb'
  let bytes
  if(!phone&&typeof DecompressionStream==='function'){
@@ -76,7 +76,7 @@ async function read(old,pair=false){
 // Cache and remember the selected edition independently for the main image and pair.
 const sets={
  main:{editions:['第八稿','第七稿'],index:0,meshes:[],requests:[]},
- pair:{editions:['第二稿','第一稿'],index:0,meshes:[],requests:[]}
+ pair:{editions:['第三稿','第二稿'],index:0,meshes:[],requests:[]}
 }
 function selected(){return mode==='pair'?sets.pair:sets.main}
 function display(){
@@ -91,7 +91,7 @@ function display(){
  }
  $('edition').textContent=set.editions[set.index]
  document.querySelector('h1').textContent=paired?(angle.startsWith('west')?'西胁侍菩萨':angle.startsWith('east')?'东胁侍菩萨':'东西胁侍菩萨'):'十一面观音'
- $('note').href=paired?'./?scene=ending&view=attendants&rev=36':'./?scene=guanyin&rev=36'
+ $('note').href=paired?'./?scene=ending&view=attendants&rev=37':'./?scene=guanyin&rev=37'
  $('msg').hidden=!!set.meshes[set.index]
  draw()
 }
@@ -111,7 +111,7 @@ async function ensure(){
 let mode='face',a=0,b=0,z=1,x=0,y=0,h=0,cam
 function draw(){
  const aspect=innerWidth/innerHeight,small=innerWidth<=780
- let center=new T.Vec3(x,y,({pair:1.34,oblique:.67,reverse:.67,face:1.04,crown:.62,right:2,left:1.32})[mode]||0)
+ let center=new T.Vec3(x,y,({pair:1.22,oblique:.67,reverse:.67,face:1.04,crown:.62,right:2,left:1.32})[mode]||0)
  cam=mode==='up'?pers:flat
  // In the isolated comparison, bring the two studies side by side.
  const compare=mode==='pair'&&$('angle').value==='front'
@@ -150,10 +150,10 @@ function preset(v,angle='front'){
   ;[,a,b]=choices[angle]
   if(mode==='pair'&&angle!=='front'){
     const east=angle.startsWith('east')
-    x=east?2.46:-2.55
-    if(angle.endsWith('Face'))[x,y,h]=[east?2.365:-2.69,2.818,1.063]
-    if(angle.endsWith('Hands'))[x,y,h]=[east?2.10:-2.26,2.02,1.53]
-    if(angle.endsWith('Robe'))[x,y,h]=[east?2.44:-2.56,1.04,2.36]
+    x=east?2.56:-2.65
+    if(angle.endsWith('Face'))[x,y,h]=[east?2.56:-2.675,2.806,1.129]
+    if(angle.endsWith('Hands'))[x,y,h]=[east?2.31:-2.39,2.02,1.63]
+    if(angle.endsWith('Robe'))[x,y,h]=[east?2.55:-2.63,1.04,2.36]
   }
  }
  const hash=v+(choices&&angle!=='front'?'-'+angle:'')

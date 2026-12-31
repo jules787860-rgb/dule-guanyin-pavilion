@@ -124,7 +124,7 @@ function chamber(room,uniforms){
    const mat=new T.Shader({side:T.twoSides,uniforms:{...uniforms,wood:{value:wood},scrollwork:{value:ornament('scrollwork')},rosette:{value:ornament('lotus')},tone:{value:new T.Vec3(...colors[id])},clock},
     vertexShader:`varying vec3 p,n; varying vec2 st;
     void main(){p=position;n=normal;st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform vec3 tone; uniform sampler2D wood,scrollwork,rosette;uniform float clock,formation,inspect;
+    fragmentShader:`uniform vec3 tone; uniform sampler2D wood,scrollwork,rosette;uniform float clock,formation,inspect,flow;
     varying vec3 p,n; varying vec2 st;
     void main(){
      vec2 uv=vec2(p.x+p.z,p.y)*.4;
@@ -168,6 +168,13 @@ function chamber(room,uniforms){
        c=mix(vec3(.106,.066,.042)+.12*base,flower.rgb*.9,flower.a);
        c+=vec3(.47,.24,.065)*(.39+.58*formation)*exp(-radius*radius*.48);
        c+=vec3(.65,.38,.13)*exp(-abs(radius-3.405)*25.);
+       // Twin contact shadows meet each pair of feet as the grains settle.
+       vec2 delta=vec2(abs(p.x)-2.63,p.z-1.10);
+       float yaw=p.x>0. ? .413 : .43;
+       vec2 local=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*delta;
+       vec2 pad=vec2(abs(local.x)-.187,local.y-.026)/vec2(.196,.293);
+       float contact=exp(-dot(pad,pad))+.25*exp(-dot(delta,delta)*5.);
+       c*=1.-.79*smoothstep(.416,.522,flow)*min(1.,contact);
      `:''}
      c=mix(c,vec3(.042,.067,.073),.34*smoothstep(4.,19.,radius));
      c*=1.-.36*smoothstep(7.,13.,p.y)+.13*smoothstep(17.,23.,p.y);
