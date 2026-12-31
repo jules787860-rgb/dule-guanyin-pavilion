@@ -170,7 +170,7 @@ function chamber(room,uniforms){
        c+=vec3(.65,.38,.13)*exp(-abs(radius-3.405)*25.);
        // Twin contact shadows meet each pair of feet as the grains settle.
        vec2 delta=vec2(abs(p.x)-2.63,p.z-1.10);
-       float yaw=p.x>0. ? .413 : .43;
+       float yaw=p.x>0. ? .39 : .43;
        vec2 local=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*delta;
        vec2 pad=vec2(abs(local.x)-.187,local.y-.026)/vec2(.196,.293);
        float contact=exp(-dot(pad,pad))+.25*exp(-dot(delta,delta)*5.);
